@@ -1,5 +1,15 @@
 // The Morning Brief's rules (morningBriefRules.js)
-import { briefDay, briefEmail, buildMorningBrief, sanctuaryToday } from "./morningBriefRules";
+import {
+    BRIEF_SECTIONS,
+    DEFAULT_BRIEF_SETTINGS,
+    briefDay,
+    briefEmail,
+    briefFor,
+    buildMorningBrief,
+    nextBriefText,
+    sanctuaryToday,
+} from "./morningBriefRules";
+import { groupKey } from "./reportOptions";
 
 const today = "2026-11-05";
 const daysAgo = (n) => new Date(Date.UTC(2026, 10, 5 - n)).toISOString().slice(0, 10);
@@ -162,7 +172,7 @@ describe("Morning Brief", () => {
             ],
         });
         const monitoring = b.sections.find((s) => s.id === "monitoring").groups;
-        expect(monitoring.at(-1).title).toBe("Camelot: Not Seen");
+        expect(monitoring.at(-1).title).toBe("Camelot: Must See");
         expect(monitoring.at(-1).lines).toEqual([
             { text: "Not seen in 2 sessions: Gawain, Merlin" },
         ]);
@@ -258,5 +268,60 @@ describe("Morning Brief", () => {
 
     test("today is the sanctuary's: just after midnight there, still yesterday in UTC", () => {
         expect(sanctuaryToday(new Date("2026-11-04T22:30:00Z"))).toBe("2026-11-05");
+    });
+});
+
+describe("your own brief (Morning Brief settings)", () => {
+    // Camelot's missing, and a Must See at Gismo
+    const seen = (id, was) => ({ monkeyId: id, seen: was });
+    const full = () =>
+        brief({
+            monkeys: [monkey(1, "Arthur", "Camelot"), monkey(3, "Malawi", "Gismo")],
+            enclosures: [troop(1, "Camelot"), troop(2, "Gismo")],
+            sessions: [
+                session(1, 1, 1, [seen(1, false)]),
+                session(2, 1, 3, [seen(1, false)]),
+                session(3, 2, 1, [seen(3, false)]),
+                session(4, 2, 3, [seen(3, false)]),
+            ],
+            news: [{ kind: "arrival", name: "Pip", details: "" }],
+        });
+
+    test("every group the brief can have is in the settings, with the same ids", () => {
+        const b = full();
+        for (const section of b.sections) {
+            const options = BRIEF_SECTIONS.find((s) => s.id === section.id);
+            expect(options).toBeTruthy();
+            for (const g of section.groups) expect(options.groups.map((o) => o.id)).toContain(g.id);
+        }
+    });
+
+    test("to start with: everything but Camelot: Must See", () => {
+        const b = briefFor(full(), DEFAULT_BRIEF_SETTINGS);
+        const monitoring = b.sections.find((s) => s.id === "monitoring").groups.map((g) => g.title);
+        expect(monitoring).toContain("Must See");
+        expect(monitoring).not.toContain("Camelot: Must See");
+        expect(b.sections.map((s) => s.id)).toContain("good_to_know");
+    });
+
+    test("Camelot ticked: in; sections unticked and groups left out: gone, empty sections too", () => {
+        const b = briefFor(full(), {
+            sections: ["monitoring", "good_to_know"],
+            hidden: [groupKey("good_to_know", "arrived")],
+        });
+        expect(b.sections.map((s) => s.id)).toEqual(["monitoring"]);
+        expect(b.sections[0].groups.map((g) => g.title)).toContain("Camelot: Must See");
+    });
+
+    test("All clear: for what you've ticked", () => {
+        const b = full();
+        expect(briefFor(b).allClear).toBe(false);
+        // (nothing to do or in red left in it)
+        expect(briefFor(b, { sections: ["good_to_know"], hidden: [] }).allClear).toBe(true);
+    });
+
+    test("the next email: today before 06:50 there, tomorrow after", () => {
+        expect(nextBriefText(new Date("2026-11-05T04:30:00Z"))).toBe("today at 06:50");
+        expect(nextBriefText(new Date("2026-11-05T05:00:00Z"))).toBe("tomorrow at 06:50");
     });
 });

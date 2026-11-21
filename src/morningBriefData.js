@@ -82,3 +82,40 @@ export async function emailMorningBrief() {
         throw new Error(error.code === "P0001" ? error.message : "Couldn't send the email right now. Please try again.");
     }
 }
+
+// Your own Morning Brief settings (supabase/report-options.sql, admins only):
+// { enabled, sections, hidden }, or null if you haven't saved any yet.
+// Throws a message to show.
+export async function loadBriefSettings(userId) {
+    const { data, error } = await supabase
+        .from("morning_brief_settings")
+        .select("enabled, sections, hidden_groups")
+        .eq("user_id", userId)
+        .maybeSingle();
+    if (error) {
+        console.error("Loading Morning Brief settings failed:", error);
+        if (["42703", "42P01", "PGRST204", "PGRST205"].includes(error.code)) {
+            throw new Error("Morning Brief settings aren't ready yet: supabase/report-options.sql needs to be run.");
+        }
+        throw new Error("Couldn't load your Morning Brief settings. Please check your connection and try again.");
+    }
+    return data ? { enabled: data.enabled, sections: data.sections, hidden: data.hidden_groups ?? [] } : null;
+}
+
+// Saves your own Morning Brief settings (added the first time)
+export async function saveBriefSettings(userId, settings) {
+    const { error } = await supabase.from("morning_brief_settings").upsert({
+        user_id: userId,
+        enabled: settings.enabled,
+        sections: settings.sections,
+        hidden_groups: settings.hidden,
+    });
+    if (error) {
+        console.error("Saving Morning Brief settings failed:", error);
+        if (["42703", "42P01", "PGRST204", "PGRST205"].includes(error.code)) {
+            throw new Error("Morning Brief settings aren't ready yet: supabase/report-options.sql needs to be run.");
+        }
+        if (error.code === "42501") throw new Error("The database didn't allow this. Are you still signed in as an admin?");
+        throw new Error("Couldn't save your settings. Please check your connection and try again.");
+    }
+}

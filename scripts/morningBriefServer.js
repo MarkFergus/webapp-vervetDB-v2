@@ -1,8 +1,9 @@
 // Bundled into supabase/functions/morning-brief/bundle.js (npm run
-// brief:build): asks the database whether a Morning Brief is due, and if so
-// works it out and hands it back to be emailed.
+// brief:build): asks the database who a Morning Brief is due for (each
+// admin with theirs on, at 06:50, or Email Me), and if anyone, works it out
+// and hands back each one's, as their settings have it, to be emailed.
 import { supabase } from "../src/supabase";
-import { briefEmail } from "../src/morningBriefRules";
+import { briefEmail, briefFor } from "../src/morningBriefRules";
 import { loadMorningBrief } from "../src/morningBriefData";
 import { loadDewormingPage, loadMonitoringPage } from "./kindlePages";
 
@@ -71,18 +72,27 @@ export async function handle(request) {
         if (["alerts", "monitoring", "deworming"].includes(url.searchParams.get("kindle"))) return kindle(request);
     }
     try {
-        const { data: kind, error } = await supabase.rpc("morning_brief_due");
+        // (each admin it's due for now, with their own settings: [{ person,
+        // kind ("daily" or "test"), sections, hidden }])
+        const { data: due, error } = await supabase.rpc("morning_briefs_due");
         if (error) throw error;
-        if (!kind) return reply("Not due");
-        const email = briefEmail(await loadMorningBrief());
-        const sent = await supabase.rpc("send_morning_brief", {
-            brief_kind: kind,
-            subject: email.subject,
-            html: email.html,
-            body_text: email.text,
-        });
-        if (sent.error) throw sent.error;
-        return reply(sent.data ? "Sent" : "Already sent");
+        if (!due?.length) return reply("Not due");
+        const brief = await loadMorningBrief();
+        let sent = 0;
+        for (const { person, kind, sections, hidden } of due) {
+            const email = briefEmail(briefFor(brief, { sections, hidden }));
+            const result = await supabase.rpc("send_morning_brief_to", {
+                person,
+                brief_kind: kind,
+                subject: email.subject,
+                html: email.html,
+                body_text: email.text,
+            });
+            // (one failing: the others still get theirs)
+            if (result.error) console.error("Sending a Morning Brief failed:", result.error);
+            else if (result.data) sent++;
+        }
+        return reply(`Sent ${sent}`);
     } catch (error) {
         console.error("Morning Brief failed:", error);
         return reply("Morning Brief failed", 500);

@@ -96,7 +96,7 @@ function layOutPills(ctx, monkey, top) {
         monkey.sex && { text: monkey.sex[0].toUpperCase() + monkey.sex.slice(1) },
         { text: monkey.year ? `Born ${monkey.year}` : "Birth year unknown" },
         // "10 years old", without the brackets used in the pop-up
-        monkey.year && { text: ageText(monkey.year).slice(1, -1) },
+        (monkey.year || monkey.birthDate) && { text: ageText(monkey).slice(1, -1) },
         monkey.chip && { text: `Chip ${monkey.chip}` },
     ].filter(Boolean);
     ctx.font = `700 28px ${TEXT_FONT}`;

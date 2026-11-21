@@ -2,7 +2,7 @@
 // twice: counts and residents always match the monkeys' records).
 // An enclosure is { id, name, type, parentId, section, … } (enclosuresArr.js).
 import { currentIntrocage, homeName, inIntrocage } from "./places";
-import { ageInYears } from "./ages";
+import { ageOf } from "./ages";
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 
@@ -306,7 +306,7 @@ export function troopRank(enclosure, enclosures, monkeys) {
 // The average age (years, to one decimal place) of the monkeys whose birth
 // year is known, or null if none is
 export function averageAge(monkeys, today = new Date()) {
-    const ages = monkeys.map((m) => ageInYears(m.year, today)).filter((age) => age !== null);
+    const ages = monkeys.map((m) => ageOf(m, today)).filter((age) => age !== null);
     if (!ages.length) return null;
     return Math.round((ages.reduce((sum, age) => sum + age, 0) / ages.length) * 10) / 10;
 }

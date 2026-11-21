@@ -6,41 +6,58 @@
 //   sendDay / sendHour   when it's emailed: it covers the latest full week
 //                before then
 //   sections     what's in it (SECTIONS' ids)
+//   hidden       the groups left out of those (reportOptions.js' keys)
 // (A week's report itself, its lines worded for the page and the
 // email alike: weekly-report-email.sql's weekly_report_view.)
 import { dayText } from "./babyRecords";
+import { groupKey } from "./reportOptions";
 
 export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-// The checklist, in the email's order
+// The checklist, in the email's order. groups: each section's groups (sub-
+// options), by their titles (as weekly_report_view has them)
+const groups = (...titles) => titles.map((title) => ({ id: title, title }));
 export const SECTIONS = [
     {
         id: "monitoring",
         title: "Monitoring",
         sub: "Troops monitored, anyone not seen, alerts, new injuries, and what needs attention",
+        groups: groups("Troops Monitored", "Not Seen", "Alerts", "New Injuries", "Needs Attention", "Camelot: Not Seen"),
     },
     {
         id: "meds_sickbay",
         title: "Meds & Sickbay",
         sub: "Who's in Sickbay or an introcage, and who came in, left or went back to their troop",
+        groups: groups("In Sickbay", "Came Into Sickbay", "Left Sickbay", "In an Introcage", "Back to Troop"),
     },
     {
         id: "baby_care",
         title: "Baby Care",
-        sub: "Milk totals, weights and moves",
+        sub: "Milk totals, weights, moves and weekly baby reports",
+        groups: groups("Milk Totals", "Weights", "Moves", "Weekly Baby Reports"),
     },
     {
         id: "integration",
         title: "Integration",
         sub: "Reports, new integrations and status changes",
+        groups: groups("Reports", "New Integrations", "Status Changes"),
     },
     {
         id: "deworming",
         title: "Deworming",
         sub: "Dewormings completed with any issues, in progress, and due in the next 2 weeks",
+        groups: groups("Completed", "In Progress", "Due in the Next 2 Weeks"),
     },
-    { id: "maintenance", title: "Maintenance", sub: "All maintenance completed" },
+    {
+        id: "maintenance",
+        title: "Maintenance",
+        sub: "The job list and all maintenance completed",
+        groups: groups("Job List", "Maintenance Completed"),
+    },
 ];
+
+// Camelot's not-seen list: left out unless it's ticked
+export const CAMELOT_GROUP = groupKey("monitoring", "Camelot: Not Seen");
 
 // As the database starts everyone off (turned off)
 export const DEFAULT_SETTINGS = {
@@ -49,6 +66,7 @@ export const DEFAULT_SETTINGS = {
     sendDay: 1,
     sendHour: 7,
     sections: SECTIONS.map((s) => s.id),
+    hidden: [CAMELOT_GROUP],
 };
 
 // "Monday – Sunday" for a week starting on Monday (1)

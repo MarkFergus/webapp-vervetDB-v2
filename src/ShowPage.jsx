@@ -55,7 +55,7 @@ import { BABIES_BOOK, bookMonkeys, bookSections, bookTitle } from "./profileBook
 import { amSummary, summaryDate, troopFeeding } from "./feeding";
 import { monitoredTroops, monitoringGroups } from "./monitoring";
 import { signChoices, signFor, signPages } from "./introcageSigns";
-import { ageInYears } from "./ages";
+import { ageOf } from "./ages";
 import FilterPanel, { AGE_GROUPS, SEXES } from "./FilterPanel";
 import { QUICK_FILTERS, inQuickFilters, inSection, quickSections } from "./sections";
 import { downloadBlob } from "./canvasHelpers";
@@ -82,12 +82,12 @@ const compareBy = {
 };
 
 // Age categories (AGE_GROUPS, ages.js, the same as Statistics): ages use
-// the 1 October birthday; no birth year is in none of them
+// their birth date (else birth year); no age known is in none of them
 const AGE_TESTS = Object.fromEntries(AGE_GROUPS.map((g) => [g.id, (age) => age !== null && g.test(age)]));
 // In any of the chosen categories ([] = every monkey)
 function inAgeGroups(monkey, groups) {
     if (groups.length === 0) return true;
-    const age = ageInYears(monkey.year);
+    const age = ageOf(monkey);
     return groups.some((g) => AGE_TESTS[g](age));
 }
 
@@ -1296,6 +1296,7 @@ function ShowPage({
                             name={m.name}
                             sex={m.sex}
                             year={m.year}
+                            birthDate={m.birthDate}
                             troop={placeName(m)}
                             inIntrocage={inIntrocage(m)}
                             inSickbay={m.inSickbay}
@@ -1316,6 +1317,7 @@ function ShowPage({
                             name={m.name}
                             sex={m.sex}
                             year={m.year}
+                            birthDate={m.birthDate}
                             troop={placeName(m)}
                             inIntrocage={inIntrocage(m)}
                             inSickbay={m.inSickbay}

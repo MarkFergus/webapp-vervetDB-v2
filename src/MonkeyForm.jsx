@@ -248,7 +248,7 @@ function MonkeyForm({
         Boolean(form.feeding) && (chosenIntrocage(form, choices)?.type === "introcage" || Boolean(monkey?.stay));
     const setFeeding = (field, value) => setForm({ ...form, feeding: { ...form.feeding, [field]: value } });
     // Babies' plates are always cut small with fruit
-    const baby = isBaby({ year: form.year });
+    const baby = isBaby({ year: form.year, birthDate: form.birthDate || null });
     // ...and so is everyone's in with a baby (only while they are: what's saved
     // stays as set, for when the baby's gone)
     const withBaby =

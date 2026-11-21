@@ -1,17 +1,32 @@
-import { ageInYears, currentBabySeason } from "./ages";
+import { ageInYears, ageLabel, ageOf, currentBabySeason } from "./ages";
 import { BABIES_BOOK, bookMonkeys, bookSections, bookTitle } from "./profileBook";
 
 // A fixed "today", so the ages don't change as time passes
 const SEP_2026 = new Date(2026, 8, 1);
 const OCT_2026 = new Date(2026, 9, 1);
+const JUN_2026 = new Date(2026, 5, 30);
+const JUL_2026 = new Date(2026, 6, 1);
 
 const monkey = (name, year, sex, troop = "Goliath") => ({ name, year, sex, troop });
 
 describe("ages: everyone is a year older on 1 October", () => {
-    test("the current baby season", () => {
-        expect(currentBabySeason(SEP_2026)).toBe(2025);
-        expect(currentBabySeason(OCT_2026)).toBe(2026);
+    test("the current baby season: a new one each 1 July", () => {
+        expect(currentBabySeason(JUN_2026)).toBe(2025);
+        expect(currentBabySeason(JUL_2026)).toBe(2026);
+        expect(currentBabySeason(SEP_2026)).toBe(2026);
         expect(currentBabySeason(new Date(2027, 2, 15))).toBe(2026); // March
+    });
+
+    test("ages from a birth date (exact or approx.): by their real birthday; else by birth year", () => {
+        // (born June 2026, birth year 2025: a baby, even after 1 October)
+        expect(ageOf({ year: 2025, birthDate: "2026-06-10" }, new Date(2026, 9, 5))).toBe(0);
+        expect(ageInYears(2025, new Date(2026, 9, 5))).toBe(1);
+        expect(ageOf({ year: 2025, birthDate: "2025-12-04" }, new Date(2026, 11, 3))).toBe(0);
+        expect(ageOf({ year: 2025, birthDate: "2025-12-04" }, new Date(2026, 11, 4))).toBe(1);
+        expect(ageOf({ year: 2016, birthDate: null }, OCT_2026)).toBe(10);
+        expect(ageOf(2016, SEP_2026)).toBe(9);
+        expect(ageOf({ year: "", birthDate: null }, SEP_2026)).toBeNull();
+        expect(ageLabel({ year: 2025, birthDate: "2026-06-10" }, new Date(2026, 9, 5))).toBe("Baby");
     });
 
     test("age in years; babies are 0; no birth year is null", () => {
@@ -82,9 +97,10 @@ describe("which monkeys are in a book", () => {
     });
 
     test("Orphans/Babies: this season's babies (and newer) from every troop", () => {
-        expect(bookMonkeys(all, BABIES_BOOK, SEP_2026).map((m) => m.name)).toEqual(["B", "C", "D"]);
-        expect(bookTitle(BABIES_BOOK, SEP_2026)).toBe("2025 Orphans/Babies");
-        // After 1 October, the 2025 babies are 1 and drop out
-        expect(bookMonkeys(all, BABIES_BOOK, OCT_2026).map((m) => m.name)).toEqual(["D"]);
+        expect(bookMonkeys(all, BABIES_BOOK, JUN_2026).map((m) => m.name)).toEqual(["B", "C", "D"]);
+        expect(bookTitle(BABIES_BOOK, JUN_2026)).toBe("2025 Orphans/Babies");
+        // From 1 July, a new season: the 2025 babies drop out
+        expect(bookMonkeys(all, BABIES_BOOK, JUL_2026).map((m) => m.name)).toEqual(["D"]);
+        expect(bookTitle(BABIES_BOOK, JUL_2026)).toBe("2026 Orphans/Babies");
     });
 });

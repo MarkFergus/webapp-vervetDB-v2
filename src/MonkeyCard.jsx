@@ -25,7 +25,7 @@ function SexIcon({ sex }) {
 //   no onFavourite, no star. (Beside the card's button, not in it: a button
 //   can't hold another)
 function MonkeyCard({
-    name, sex, year, troop, inIntrocage = false, inSickbay = false, stayingIn = null, newArrival = false, injuredRescue = false, img, onClick,
+    name, sex, year, birthDate = null, troop, inIntrocage = false, inSickbay = false, stayingIn = null, newArrival = false, injuredRescue = false, img, onClick,
     favourite = false, onFavourite,
 }) {
     const photoNeeded = isPlaceholderPhoto(img);
@@ -109,14 +109,14 @@ function MonkeyCard({
                         </span>
                     )}
                     <span className="MonkeyCard-info-age">
-                        {ageLabel(year) === "Age unknown" ? (
+                        {ageLabel({ year, birthDate }) === "Age unknown" ? (
                             // Phones (short of space): "Age ?" instead
                             <>
                                 <span className="MonkeyCard-ageLong">Age unknown</span>
                                 <span className="MonkeyCard-ageShort">Age ?</span>
                             </>
                         ) : (
-                            ageLabel(year)
+                            ageLabel({ year, birthDate })
                         )}
                     </span>
                 </span>

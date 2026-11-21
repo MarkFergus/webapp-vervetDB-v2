@@ -234,14 +234,21 @@ function StaffList() {
     );
 }
 
+// The dashboard's headings, in order, each with its parts (PARTS' group)
+const GROUPS = [
+    { id: "app", title: "App Management" },
+    { id: "records", title: "Records" },
+    { id: "reports", title: "Reports" },
+];
+
 const PARTS = [
-    { id: "staff", title: "Staff Access", sub: "What each user type can do, and every account's user type", Icon: IconUsers },
-    { id: "activity", title: "Staff Activity", sub: "What each staff member has added, changed or deleted", Icon: IconHistory },
-    { id: "archive", title: "Monkey Archive", sub: "Monkeys no longer at the sanctuary: deceased, escaped, missing and released", Icon: IconArchive },
-    { id: "intake", title: "Monkey Intake", sub: "A year's arrivals, releases, deaths, escapes and missing monkeys, to download", Icon: IconPlaneArrival },
-    { id: "reports", title: "Weekly Reports", sub: "Your weekly report email: when it comes and what's in it", Icon: IconMail },
-    { id: "brief", title: "Morning Brief", sub: "Today's brief: what needs doing, as the 06:50 email has it", Icon: IconFileText },
-    { id: "year-end", title: "Year End Presentation", sub: "A look back at the year for staff and volunteers, to present or download", Icon: IconPresentation, tag: "In Progress" },
+    { id: "staff", group: "app", title: "Staff Access", sub: "What each user type can do, and every account's user type", Icon: IconUsers },
+    { id: "activity", group: "app", title: "Staff Activity", sub: "What each staff member has added, changed or deleted", Icon: IconHistory },
+    { id: "archive", group: "records", title: "Monkey Archive", sub: "Monkeys no longer at the sanctuary: deceased, escaped, missing and released", Icon: IconArchive },
+    { id: "intake", group: "records", title: "Monkey Intake", sub: "A year's arrivals, releases, deaths, escapes and missing monkeys, to download", Icon: IconPlaneArrival },
+    { id: "brief", group: "reports", title: "Morning Brief", sub: "Your daily 06:50 email: what needs doing, and what's in it", Icon: IconFileText },
+    { id: "reports", group: "reports", title: "Weekly Reports", sub: "Your weekly report email: when it comes and what's in it", Icon: IconMail },
+    { id: "year-end", group: "reports", title: "Year End Presentation", sub: "A look back at the year for staff and volunteers, to present or download", Icon: IconPresentation, tag: "In Progress" },
 ];
 
 // "admin" → no part (the choices); "admin/staff"; "admin/archive" and an
@@ -329,11 +336,18 @@ function AdminPage({ route = "admin", staff = null, onRestored, inert = false, p
             {!part ? (
                 <>
                     <p className="Admin-intro">For admins only.</p>
-                    <ul className="RecordsPage-choices">
-                        {PARTS.map((p) => (
-                            <Choice key={p.id} href={`#admin/${p.id}`} Icon={p.Icon} title={p.title} sub={p.sub} tag={p.tag} />
-                        ))}
-                    </ul>
+                    {GROUPS.map((g) => (
+                        <section key={g.id} aria-labelledby={`Admin-${g.id}Title`}>
+                            <h2 className="Admin-group" id={`Admin-${g.id}Title`}>
+                                {g.title}
+                            </h2>
+                            <ul className="RecordsPage-choices">
+                                {PARTS.filter((p) => p.group === g.id).map((p) => (
+                                    <Choice key={p.id} href={`#admin/${p.id}`} Icon={p.Icon} title={p.title} sub={p.sub} tag={p.tag} />
+                                ))}
+                            </ul>
+                        </section>
+                    ))}
                 </>
             ) : part.id === "staff" ? (
                 <>
@@ -344,7 +358,7 @@ function AdminPage({ route = "admin", staff = null, onRestored, inert = false, p
                 <StaffActivity />
             ) : part.id === "brief" ? (
                 <>
-                    <p className="Admin-intro">Being tried out: emailed every day at 06:50.</p>
+                    <p className="Admin-intro">Your own daily summary, emailed at 06:50. Off until you turn it on.</p>
                     <MorningBrief />
                 </>
             ) : part.id === "intake" ? (

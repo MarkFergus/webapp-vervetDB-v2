@@ -2,12 +2,14 @@ import { useState } from "react";
 import { IconEye, IconMail } from "@tabler/icons-react";
 import { emailMeWeeklyReport, loadWeeklyReport } from "./monkeyData";
 import { SECTIONS, pastWeeks } from "./weeklyReportRules";
+import { trimReport } from "./reportOptions";
 
 // Past Reports (Admin Dashboard → Weekly Reports): any week's report, the
 // sections ticked: View (on the page) or
 // Email Me (to your sign-in email, now: one a minute at most).
 // The weeks run as your own do (My Week Runs, as saved).
-//   weekStarts / sections: your saved settings (to start with)
+//   weekStarts / sections: your saved settings (to start with); hidden: the
+//   groups you've left out (out of View too; Email Me: the database's)
 
 // A week's report on the page: each section, its groups ("None this week"
 // when empty), then what's missing in red
@@ -85,7 +87,7 @@ export function ReportView({ report }) {
     );
 }
 
-export default function PastReports({ weekStarts, sections: savedSections }) {
+export default function PastReports({ weekStarts, sections: savedSections, hidden = [] }) {
     const weeks = pastWeeks(weekStarts);
     // (last week to start with: the latest that's over)
     const [from, setFrom] = useState(weeks[1].from);
@@ -104,7 +106,7 @@ export default function PastReports({ weekStarts, sections: savedSections }) {
     async function view() {
         setState("loading");
         try {
-            setState({ report: await loadWeeklyReport(from, sections) });
+            setState({ report: trimReport(await loadWeeklyReport(from, sections), { hidden }) });
         } catch (error) {
             setState({ problem: error.message });
         }

@@ -415,10 +415,11 @@ describe("the Morning Brief", () => {
         ]);
         expect(section.groups).toEqual([
             {
+                id: "new",
                 title: "New",
                 lines: [{ text: "Urgent: Goliath A: Fence down", alert: true }, { text: "Goliath: Gate sticking" }],
             },
-            { title: "Outstanding", lines: [{ text: "Holt & Barrington: Old shade cloth (5 days)" }] },
+            { id: "outstanding", title: "Outstanding", lines: [{ text: "Holt & Barrington: Old shade cloth (5 days)" }] },
         ]);
     });
 

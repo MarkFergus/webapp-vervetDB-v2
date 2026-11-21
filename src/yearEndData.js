@@ -75,7 +75,7 @@ export function babyCarePlaces(enclosures) {
 export async function loadYearEnd(year) {
     const [from, to] = span(year);
     const columns = "id, name, sex, birth_year, birth_date, arrival_date, arrival_reason, status, status_on, status_details, released_on, release_details, photos, troops(name)";
-    // (where they arrived: arrival-place.sql, for Baby Arrivals; without it, none)
+    // (where they arrived: arrival-place.sql, for Orphan Arrivals; without it, none)
     const [monkeyRows, enclosureRows] = await Promise.all([
         rows(supabase.from("monkeys").select(`${columns}, arrival_place_id`).order("id"), "monkeys").then(
             (found) => found ?? rows(supabase.from("monkeys").select(columns).order("id"), "monkeys")
@@ -89,13 +89,13 @@ export async function loadYearEnd(year) {
     const [namedRows, integrations, vetVisits, vasectomies, milk, weights, ...counted] = await Promise.all([
         arrived.length ? rows(supabase.from("named_by").select("monkey_id, name").in("monkey_id", arrived), "names") : [],
         rows(
-            supabase.from("integrations").select("id, monkey_id, started_on, kind, status, place").gte("started_on", from).lte("started_on", to).order("started_on"),
+            supabase.from("integrations").select("id, monkey_id, started_on, ended_on, kind, status, place").eq("status", "completed").gte("ended_on", from).lte("ended_on", to).order("ended_on"),
             "integrations"
         ).then(
             (found) =>
                 found ??
                 rows(
-                    supabase.from("integrations").select("id, monkey_id, started_on, kind, status").gte("started_on", from).lte("started_on", to).order("started_on"),
+                    supabase.from("integrations").select("id, monkey_id, started_on, ended_on, kind, status").eq("status", "completed").gte("ended_on", from).lte("ended_on", to).order("ended_on"),
                     "integrations"
                 )
         ),
@@ -152,6 +152,7 @@ export async function loadYearEnd(year) {
             id: r.id,
             monkeyId: r.monkey_id,
             startedOn: r.started_on,
+            endedOn: r.ended_on ?? null,
             kind: r.kind,
             status: r.status,
             place: r.place ?? null,

@@ -4,6 +4,7 @@
 // (supabase/functions/morning-brief).
 //   buildMorningBrief(data)   the brief: { title, allClear, sections: [{ id,
 //       title, groups: [{ title, lines: [{ text, alert? (red), toDo? (amber) }] }] }] }
+//   briefFor(brief, settings) only what someone's ticked (BRIEF_SECTIONS)
 //   briefEmail(brief)         its email: { subject, html, text }
 import { MONITORED_SECTIONS } from "./monitoring";
 import { babyCareBabies, changeText, historyFor } from "./babyRecords";
@@ -14,6 +15,7 @@ import { updateNeeded, UPDATE_DUE_DAYS } from "./injuryRules";
 import { MUST_SEE_AFTER, OVERDUE_DAYS, FENCE, FOOD_LEVELS, ALL_GOOD, daysBetween, seenDaily, sightingRecord, troopSessions } from "./monitoringRules";
 import { fullName } from "./places";
 import { monkeysIn } from "./stats";
+import { groupKey, trimReport } from "./reportOptions";
 
 // Dewormings coming up: those in the next this many days
 export const DUE_SOON_DAYS = 7;
@@ -33,6 +35,13 @@ const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Se
 // Today at the sanctuary, wherever this is running: "2026-11-05"
 export const sanctuaryToday = (now = new Date()) =>
     new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg" }).format(now);
+
+// When the next brief's emailed (06:50 sanctuary time): "today at 06:50"
+// or "tomorrow at 06:50"
+export function nextBriefText(now = new Date()) {
+    const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Johannesburg", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+    return `${time < "06:50" ? "today" : "tomorrow"} at 06:50`;
+}
 
 // "2026-11-05" → "Thu 5 Nov"
 export function briefDay(date) {
@@ -105,15 +114,17 @@ function monitoringPart({ monkeys, enclosures, sessions, spots, lastMoves, monit
         .filter((s) => s.status !== "finished" && s.date < today)
         .map((s) => line(`${fullName(placeOf(s.enclosureId))}: session from ${briefDay(s.date)}`));
     const groups = [
-        { title: "Must See", lines: mustSee },
-        { title: "Overdue", lines: overdue },
+        { id: "must_see", title: "Must See", lines: mustSee },
+        { id: "overdue", title: "Overdue", lines: overdue },
         {
+            id: "problems",
             title: "Problems",
             lines: [...problems].sort(([a], [b]) => a.localeCompare(b)).map(([problem, troops]) => line(`${problem}: ${troops.join(", ")}`)),
         },
-        { title: "Still In Progress", lines: stillOpen },
+        { id: "in_progress", title: "Still In Progress", lines: stillOpen },
         {
-            title: `${LARGE_TROOP}: Not Seen`,
+            id: "camelot",
+            title: `${LARGE_TROOP}: Must See`,
             lines: byMissed(largeTroop),
         },
     ];
@@ -141,9 +152,9 @@ function medicalPart({ monkeys, enclosures, injuries, today }) {
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((m) => line(`${m.name}: ${fullName(m.stay.introcage)}`));
     return [
-        { title: `No Update for ${UPDATE_DUE_DAYS}+ Days`, lines: stale },
-        { title: "In Sickbay", lines: sickbay },
-        { title: "In Introcages", lines: staying },
+        { id: "no_update", title: `No Update for ${UPDATE_DUE_DAYS}+ Days`, lines: stale },
+        { id: "sickbay", title: "In Sickbay", lines: sickbay },
+        { id: "introcages", title: "In Introcages", lines: staying },
     ];
 }
 
@@ -174,10 +185,10 @@ function dewormingPart({ monkeys, enclosures, calendarEvents, sheets, today }) {
         .sort((a, b) => a.date.localeCompare(b.date))
         .map((e) => `${dewormingLabel(e)}: ${briefDay(e.date)} (${relativeDay(e.date, today).toLowerCase()})`);
     const groups = [
-        { title: "Overdue", lines: late },
-        { title: "Not in Calendar", lines: notInCalendar },
-        { title: "Awaiting Approval", lines: awaiting },
-        { title: `Next ${DUE_SOON_DAYS} Days`, lines: soon },
+        { id: "overdue", title: "Overdue", lines: late },
+        { id: "not_in_calendar", title: "Not in Calendar", lines: notInCalendar },
+        { id: "awaiting", title: "Awaiting Approval", lines: awaiting },
+        { id: "soon", title: `Next ${DUE_SOON_DAYS} Days`, lines: soon },
     ];
     return { groups, prep };
 }
@@ -218,8 +229,8 @@ function babyPart({ monkeys, enclosures, milk, weights, today }) {
         }
     }
     return [
-        { title: `Milk Totals (${briefDay(yesterday)})`, lines: milkLines },
-        { title: "Weights", lines: weightLines },
+        { id: "milk", title: `Milk Totals (${briefDay(yesterday)})`, lines: milkLines },
+        { id: "weights", title: "Weights", lines: weightLines },
     ];
 }
 
@@ -237,8 +248,9 @@ function maintenancePart({ maintenanceIssues = [], enclosures, buildings = [], t
         .sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.day.localeCompare(b.day));
     const words = (i, after = "") => line(`${i.urgent ? "Urgent: " : ""}${placeOf(i)}: ${i.details}${after}`, i.urgent);
     return [
-        { title: "New", lines: open.filter((i) => i.day >= yesterday).map((i) => words(i)) },
+        { id: "new", title: "New", lines: open.filter((i) => i.day >= yesterday).map((i) => words(i)) },
         {
+            id: "outstanding",
             title: "Outstanding",
             lines: open.filter((i) => i.day < yesterday).map((i) => words(i, ` (${plural(daysBetween(i.day, today), "day")})`)),
         },
@@ -247,6 +259,93 @@ function maintenancePart({ maintenanceIssues = [], enclosures, buildings = [], t
 
 const alertCount = (sections) =>
     sections.reduce((total, s) => total + s.groups.reduce((n, g) => n + g.lines.filter((l) => l.alert).length, 0), 0);
+
+// What can be in your brief (Morning Brief settings: each admin's own), in
+// its order: each section and its groups (ids as buildMorningBrief's)
+export const BRIEF_SECTIONS = [
+    {
+        id: "to_do",
+        title: "Attention",
+        groups: [
+            { id: "check_on", title: "Check On" },
+            { id: "monitor", title: "Monitor" },
+            { id: "prep_sheets", title: "Prep Deworming Sheets" },
+        ],
+    },
+    {
+        id: "monitoring",
+        title: "Monitoring",
+        groups: [
+            { id: "must_see", title: "Must See" },
+            { id: "overdue", title: "Overdue" },
+            { id: "problems", title: "Problems" },
+            { id: "in_progress", title: "Still In Progress" },
+            { id: "camelot", title: `${LARGE_TROOP}: Must See` },
+        ],
+    },
+    {
+        id: "medical",
+        title: "Medical",
+        groups: [
+            { id: "no_update", title: `No Update for ${UPDATE_DUE_DAYS}+ Days` },
+            { id: "sickbay", title: "In Sickbay" },
+            { id: "introcages", title: "In Introcages" },
+        ],
+    },
+    {
+        id: "baby_care",
+        title: "Baby Care",
+        groups: [
+            { id: "milk", title: "Milk Totals" },
+            { id: "weights", title: "Weights" },
+        ],
+    },
+    {
+        id: "deworming",
+        title: "Deworming",
+        groups: [
+            { id: "overdue", title: "Overdue" },
+            { id: "not_in_calendar", title: "Not in Calendar" },
+            { id: "awaiting", title: "Awaiting Approval" },
+            { id: "soon", title: `Next ${DUE_SOON_DAYS} Days` },
+        ],
+    },
+    {
+        id: "maintenance",
+        title: "Maintenance",
+        groups: [
+            { id: "new", title: "New" },
+            { id: "outstanding", title: "Outstanding" },
+        ],
+    },
+    {
+        id: "good_to_know",
+        title: "Good To Know",
+        groups: [
+            { id: "arrived", title: "Arrived" },
+            { id: "moved", title: "Moved" },
+            { id: "status", title: "Status Changes" },
+        ],
+    },
+];
+
+// Camelot's not-seen list: left out unless it's ticked
+export const CAMELOT_GROUP = groupKey("monitoring", "camelot");
+
+// As the database starts everyone off: off; once on, everything but Camelot
+export const DEFAULT_BRIEF_SETTINGS = {
+    enabled: false,
+    sections: BRIEF_SECTIONS.map((s) => s.id),
+    hidden: [CAMELOT_GROUP],
+};
+
+// The brief as someone's settings have it ({ sections, hidden }): only what
+// they've ticked, and All clear for that
+export function briefFor(brief, settings = DEFAULT_BRIEF_SETTINGS) {
+    const sections = trimReport(brief, settings).sections.filter((s) => s.groups.length);
+    const toDo = sections.some((s) => s.id === "to_do");
+    return { ...brief, sections, allClear: !toDo && alertCount(sections) === 0 };
+}
 
 // data: { monkeys, enclosures, sessions, spots, lastMoves, monitoring,
 //   injuries, calendarEvents, sheets, milk, weights, maintenanceIssues, news: [{ kind ("arrival", "movement",
@@ -259,14 +358,16 @@ export function buildMorningBrief(data) {
     const todoLines = (texts) => texts.map((text) => ({ text, toDo: true }));
     const toDo = section("to_do", "Attention", [
         {
+            id: "check_on",
             title: "Check On",
             lines: todoLines(monitoring.checkOn.sort((a, b) => b.missed - a.missed).map((c) => c.text)),
         },
         {
+            id: "monitor",
             title: "Monitor",
             lines: todoLines(monitoring.monitor.sort((a, b) => b.days - a.days).map((m) => m.text)),
         },
-        { title: "Prep Deworming Sheets", lines: todoLines(deworming.prep) },
+        { id: "prep_sheets", title: "Prep Deworming Sheets", lines: todoLines(deworming.prep) },
     ]);
     const parts = [
         toDo,
@@ -278,9 +379,9 @@ export function buildMorningBrief(data) {
     ].filter((s) => s.groups.length);
     const news = (kind) => data.news.filter((n) => n.kind === kind);
     const good = section("good_to_know", "Good To Know (Last 24 Hours)", [
-        { title: "Arrived", lines: news("arrival").map((n) => line(n.name)) },
-        { title: "Moved", lines: news("movement").map((n) => line(`${n.name}: ${n.details}`)) },
-        { title: "Status Changes", lines: news("status").map((n) => line(`${n.name}: ${n.details}`)) },
+        { id: "arrived", title: "Arrived", lines: news("arrival").map((n) => line(n.name)) },
+        { id: "moved", title: "Moved", lines: news("movement").map((n) => line(`${n.name}: ${n.details}`)) },
+        { id: "status", title: "Status Changes", lines: news("status").map((n) => line(`${n.name}: ${n.details}`)) },
     ]);
     return {
         title: `Morning Brief · ${briefDay(data.today)}`,

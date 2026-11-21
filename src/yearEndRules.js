@@ -1,12 +1,12 @@
 // The Year End Presentation's workings (YearEndPresentation.jsx): a year's
 // records (yearEndData.js) → its slides, in order. Calendar year, Jan–Dec.
 //   Arrivals         everyone who came in from outside (not Born Here)
-//   Baby Arrivals    orphans: arrived under 1 year old, into Baby Care (or
-//                    one of its areas; before the 2026–27 season, age
-//                    alone). Not by Arrival Reason
+//   Orphan Arrivals  orphans: arrived under 1 year old, into Baby Care (or
+//                    one of its areas; before the 2026–27 season, with
+//                    Arrival Reason Orphaned instead)
 //   Troop Babies     born at the sanctuary (Born Here)
-//   Integrations     started in the year (not cancelled): Foster-Mum, and
-//                    Adult (with Group)
+//   Integrations     completed in the year: Foster-Mum, and Adult (with
+//                    Group)
 //   Releases         released in the year (their current status)
 // Then the year's records (fun facts), the year in numbers, and thank you.
 // The light-hearted lines are the app's own (DEFAULT_LINES) until an admin
@@ -30,7 +30,7 @@ export const LINES = {
     "title.subtitle": { label: "Title", text: "Our Year at the Sanctuary", max: 60 },
     "title.tag": { label: "Under the title", text: "A look back at the monkeys, the milestones and the mischief 🌿", max: 120 },
     "numbers.arrivals": { label: "Arrivals tile", text: "New faces, every one with a story", max: 60 },
-    "numbers.orphans": { label: "Baby Arrivals tile", text: "That's a lot of night feeds", max: 60 },
+    "numbers.orphans": { label: "Orphan Arrivals tile", text: "That's a lot of night feeds", max: 60 },
     "numbers.troopBabies": { label: "Troop Babies tile", text: "Born and raised in the troops", max: 60 },
     "numbers.integrations": { label: "Integrations tile", text: "New families, new friendships", max: 60 },
     "numbers.releases": { label: "Releases tile", text: "Back where they belong", max: 60 },
@@ -38,7 +38,7 @@ export const LINES = {
     "numbers.vasectomies": { label: "Vasectomies tile", text: "Sorry, boys", max: 60 },
     "numbers.sessions": { label: "Monitoring tile", text: "Clipboards at the ready", max: 60 },
     "arrivals.line": { label: "Arrivals slide", text: "Every one of them needed us", max: 120 },
-    "orphans.line": { label: "Baby Arrivals slide", text: "Tiny hands, big personalities", max: 120 },
+    "orphans.line": { label: "Orphan Arrivals slide", text: "Tiny hands, big personalities", max: 120 },
     "troopBabies.line": { label: "Troop Babies slide", text: "Born at the sanctuary, to troop mums", max: 120 },
     "foster.line": { label: "Foster-Mum slide", text: "Every baby needs a mum, and these mums stepped up", max: 120 },
     "adults.line": { label: "Adult Integrations slide", text: "New troops, new friends, a few squabbles", max: 120 },
@@ -197,14 +197,21 @@ export function underOneOn(monkey, dateText) {
 
 // Arrival places are saved by the app from the 2026–27 baby season (before
 // then they were filled in afterwards, from where each monkey lived)
-export const ARRIVAL_PLACES_FROM = "2026-10-01";
+export const ARRIVAL_PLACES_FROM = "2026-07-01";
 
-// An orphan arrival (Baby Arrivals): under 1 year old when they arrived, and
-// (from the 2026–27 season) taken to Baby Care (babyCarePlaces: Baby Care's
-// id and its areas'). Earlier: their age alone
+// The Arrival Reasons that mean an orphan, for arrivals before then (no
+// arrival place to go by: a baby who came with their mother, e.g.
+// confiscated together, isn't one)
+export const ORPHAN_REASONS = ["orphaned"];
+
+// An orphan arrival (Orphan Arrivals): under 1 year old when they arrived,
+// and taken to Baby Care (babyCarePlaces: Baby Care's id and its areas').
+// Before the 2026–27 season: Arrival Reason Orphaned instead
 export const isOrphanArrival = (monkey, babyCarePlaces = []) =>
     underOneOn(monkey, monkey.arrivalDate) &&
-    (monkey.arrivalDate < ARRIVAL_PLACES_FROM || babyCarePlaces.includes(monkey.arrivalPlaceId));
+    (monkey.arrivalDate < ARRIVAL_PLACES_FROM
+        ? ORPHAN_REASONS.includes(monkey.arrivalReason)
+        : babyCarePlaces.includes(monkey.arrivalPlaceId));
 
 // The year's monkeys, by what happened to them
 export function yearGroups(facts, year) {
@@ -214,7 +221,8 @@ export function yearGroups(facts, year) {
     const orphans = arrivals.filter((m) => isOrphanArrival(m, facts.babyCarePlaces));
     const troopBabies = troopBabiesIn(monkeys, year);
     const released = monkeys.filter((m) => m.status === "released" && inYear(m.statusOn, year)).sort(byDate((m) => m.statusOn));
-    const kept = integrations.filter((i) => i.status !== "cancelled" && byId.has(i.monkeyId));
+    // (completed ones only)
+    const kept = integrations.filter((i) => i.status === "completed" && byId.has(i.monkeyId));
     const withMonkey = (list) => list.map((i) => ({ ...i, monkey: byId.get(i.monkeyId) }));
     const foster = withMonkey(kept.filter((i) => i.kind === "foster_mum"));
     const adult = withMonkey(kept.filter((i) => i.kind !== "foster_mum"));
@@ -225,12 +233,9 @@ export function yearGroups(facts, year) {
         released,
         foster,
         adult,
-        cancelled: integrations.filter((i) => i.status === "cancelled").length,
         integrated: [...foster, ...adult].map((i) => i.monkey),
     };
 }
-
-const STATUS_TAGS = { completed: "Completed ✓", active: "Ongoing", on_hold: "On Hold" };
 
 // The slides: [{ id, kind, …, lines: [keys] }]
 //   facts: loadYearEnd's; settings: { lines, titlePhotos }
@@ -246,7 +251,7 @@ export function yearEndSlides(facts, year, settings = {}) {
 
     const tiles = [
         { key: "arrivals", n: arrivals.length, what: "Arrivals", emoji: "🚪" },
-        { key: "orphans", n: orphans.length, what: "Baby Arrivals", emoji: "🍼" },
+        { key: "orphans", n: orphans.length, what: "Orphan Arrivals", emoji: "🍼" },
         { key: "troopBabies", n: troopBabies.length, what: "Troop Babies Born", emoji: "🐣" },
         { key: "integrations", n: foster.length + adult.length, what: "Integrations", emoji: "🤝", note: `${foster.length} with foster mums · ${adult.length} adults` },
         { key: "releases", n: released.length, what: "Releases", emoji: "🌳" },
@@ -285,16 +290,15 @@ export function yearEndSlides(facts, year, settings = {}) {
             })
         );
     const month = (date) => (date ? SHORT_MONTHS[monthOf(date)] : "");
-    const named = (m) => (facts.namedBy?.[m.id] ? `Named by ${facts.namedBy[m.id]}` : "");
 
     if (orphans.length) {
         const busy = byMonth(orphans.map((m) => m.arrivalDate)).busiest;
         monkeySlides(
             "orphans",
             orphans,
-            "Baby Arrivals",
+            "Orphan Arrivals",
             `${plural(orphans.length, "little one", "little ones")} arrived 🍼`,
-            (m) => tile(m, month(m.arrivalDate), named(m)),
+            (m) => tile(m, month(m.arrivalDate), ""),
             "orphans.line",
             busy && orphans.length > 1 ? `Busiest month: ${MONTHS[busy.month]} (${busy.count})` : ""
         );
@@ -316,7 +320,7 @@ export function yearEndSlides(facts, year, settings = {}) {
             foster,
             "Foster-Mum Integrations",
             `${plural(foster.length, "baby", "babies")} found a foster mum 🤱`,
-            (i) => tile(i.monkey, placeLine(i) || month(i.startedOn), STATUS_TAGS[i.status] ?? ""),
+            (i) => tile(i.monkey, placeLine(i) || month(i.endedOn), ""),
             "foster.line"
         );
     }
@@ -326,9 +330,8 @@ export function yearEndSlides(facts, year, settings = {}) {
             adult,
             "Adult Integrations",
             `${plural(adult.length, "monkey")} joined a troop 🤝`,
-            (i) => tile(i.monkey, placeLine(i) || month(i.startedOn), STATUS_TAGS[i.status] ?? ""),
-            "adults.line",
-            groups.cancelled ? `Not counting ${plural(groups.cancelled, "cancelled integration")}` : ""
+            (i) => tile(i.monkey, placeLine(i) || month(i.endedOn), ""),
+            "adults.line"
         );
     }
     if (released.length) {

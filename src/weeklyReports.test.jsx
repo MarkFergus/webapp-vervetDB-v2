@@ -193,7 +193,7 @@ describe("the settings", () => {
         expect(screen.getByLabelText("My Week Runs")).toHaveDisplayValue("Monday – Sunday");
         expect(screen.getByLabelText("Send day")).toHaveDisplayValue("Monday");
         expect(screen.getByLabelText("Send time")).toHaveDisplayValue("07:00");
-        for (const name of [/^Monitoring.+/, /^Baby Care.+/, /^Integration.+/, /^Deworming.+/, /^Maintenance.+/]) {
+        for (const name of [/^Monitoring.+/, /^Baby Care.+/, /^Integration.+/, /^Deworming.+/, /^Maintenance\s*The job list/]) {
             expect(screen.getByRole("checkbox", { name })).toBeChecked();
         }
         // (as saved: Saved!, until something changes)
@@ -208,7 +208,7 @@ describe("the settings", () => {
         await user.selectOptions(screen.getByLabelText("My Week Runs"), "Tuesday – Monday");
         await user.selectOptions(screen.getByLabelText("Send day"), "Tuesday");
         await user.selectOptions(screen.getByLabelText("Send time"), "06:00");
-        await user.click(screen.getByRole("checkbox", { name: /^Maintenance.+/ }));
+        await user.click(screen.getByRole("checkbox", { name: /^Maintenance\s*The job list/ }));
         expect(screen.getByText(/^Next email: Tuesday \d+ \w+ at 06:00, covering Tue/)).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Save" }));
         expect(await screen.findByRole("button", { name: "Saved!" })).toBeInTheDocument();
@@ -220,6 +220,7 @@ describe("the settings", () => {
                 send_day: 2,
                 send_hour: 6,
                 sections: ["monitoring", "meds_sickbay", "baby_care", "integration", "deworming"],
+                hidden_groups: ["monitoring/Camelot: Not Seen"],
             },
         ]);
         // (a change: Save again)
@@ -245,16 +246,37 @@ describe("the settings", () => {
         });
         const user = userEvent.setup();
         renderPage();
-        await user.click(await screen.findByRole("checkbox", { name: /^Maintenance.+/ }));
+        await user.click(await screen.findByRole("checkbox", { name: /^Maintenance\s*The job list/ }));
         await user.click(screen.getByRole("button", { name: "Save" }));
         expect(screen.getByRole("alert")).toHaveTextContent("Please tick at least one section to include.");
         expect(upserts).toEqual([]);
     });
 
-    test("before weekly-reports.sql is run: says so", async () => {
+    test("before report-options.sql is run: says so", async () => {
         fakeSupabase({ settings: "missing" });
         renderPage();
-        expect(await screen.findByText(/supabase\/weekly-reports\.sql needs to be run/)).toBeInTheDocument();
+        expect(await screen.findByText(/supabase\/report-options\.sql needs to be run/)).toBeInTheDocument();
+    });
+
+    test("each section's groups: all ticked but Camelot: Not Seen; left out ones saved; greyed out with their section unticked", async () => {
+        const upserts = fakeSupabase();
+        const user = userEvent.setup();
+        renderPage();
+        const monitoring = await screen.findByRole("group", { name: "Monitoring: what's included" });
+        expect(within(monitoring).getByRole("checkbox", { name: "Camelot: Not Seen" })).not.toBeChecked();
+        for (const name of ["Troops Monitored", "Not Seen", "Alerts", "New Injuries", "Needs Attention"]) {
+            expect(within(monitoring).getByRole("checkbox", { name })).toBeChecked();
+        }
+        const babies = screen.getByRole("group", { name: "Baby Care: what's included" });
+        expect(within(babies).getByRole("checkbox", { name: "Weekly Baby Reports" })).toBeChecked();
+        await user.click(within(babies).getByRole("checkbox", { name: "Weights" }));
+        await user.click(within(monitoring).getByRole("checkbox", { name: "Camelot: Not Seen" }));
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        await screen.findByRole("button", { name: "Saved!" });
+        expect(upserts[0].hidden_groups).toEqual(["baby_care/Weights"]);
+        // (no section: its groups can't be changed)
+        await user.click(screen.getByRole("checkbox", { name: /^Baby Care\s*Milk/ }));
+        expect(within(babies).getByRole("checkbox", { name: "Milk Totals" })).toBeDisabled();
     });
 });
 
@@ -306,6 +328,27 @@ describe("Past Reports", () => {
         const card = within(await screen.findByRole("region", { name: "Past Reports" }));
         expect(card.getByRole("button", { name: "View" })).toBeInTheDocument();
         expect(card.queryByRole("button", { name: /PDF/ })).toBeNull();
+    });
+
+    test("View: without the groups you've left out", async () => {
+        fakeSupabase({
+            settings: {
+                enabled: true,
+                week_starts: 1,
+                send_day: 1,
+                send_hour: 7,
+                sections: ["monitoring"],
+                hidden_groups: ["monitoring/Not Seen"],
+            },
+        });
+        const user = userEvent.setup();
+        renderPage();
+        const card = within(await screen.findByRole("region", { name: "Past Reports" }));
+        await user.click(card.getByRole("button", { name: "View" }));
+        const report = await card.findByRole("article");
+        const groups = within(report).getAllByRole("heading", { level: 5 }).map((h) => h.textContent);
+        expect(groups).toContain("Troops Monitored");
+        expect(groups).not.toContain("Not Seen");
     });
 
     test("View: the milk totals' table, and a Must See in red", async () => {

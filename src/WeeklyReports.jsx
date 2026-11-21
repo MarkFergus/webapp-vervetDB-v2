@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "./auth";
 import PastReports from "./PastReports";
+import ReportInclude from "./ReportInclude";
 import { loadWeeklySettings, saveWeeklySettings } from "./monkeyData";
 import { DAYS, DEFAULT_SETTINGS, SECTIONS, hourText, nextReport, weekRunsText } from "./weeklyReportRules";
 import "./MaintenanceRecordsPage.css";
@@ -8,7 +9,8 @@ import "./WeeklyReports.css";
 
 // Weekly Reports (Admin Dashboard → Weekly Reports, #admin/reports): your
 // own weekly report email (weeklyReportRules.js): on or off, the days your week
-// runs, when it's emailed, and what's in it. Each admin sets their own.
+// runs, when it's emailed, and what's in it (each section, and the groups
+// in it: ReportInclude.jsx). Each admin sets their own.
 // Then Past Reports (PastReports.jsx): any week's report.
 
 // Monday first, as the week usually runs
@@ -47,12 +49,6 @@ export default function WeeklyReports() {
         setForm((f) => ({ ...f, ...values }));
         setStatus(null);
     };
-    const toggleSection = (id) =>
-        change({
-            sections: SECTIONS.map((s) => s.id).filter((s) =>
-                s === id ? !form.sections.includes(id) : form.sections.includes(s)
-            ),
-        });
     const changed = !same(form, saved);
 
     async function save() {
@@ -130,22 +126,11 @@ export default function WeeklyReports() {
                     {form.enabled ? <>Next email: {nextReport(form).text}</> : "Off: no emails are sent."}
                 </p>
 
-                <fieldset className="Weekly-include">
-                    <legend>Include</legend>
-                    {SECTIONS.map((s) => (
-                        <label key={s.id} className="Weekly-section">
-                            <input
-                                type="checkbox"
-                                checked={form.sections.includes(s.id)}
-                                onChange={() => toggleSection(s.id)}
-                            />
-                            <span>
-                                <b>{s.title}</b>
-                                <span className="Weekly-sub">{s.sub}</span>
-                            </span>
-                        </label>
-                    ))}
-                </fieldset>
+                <ReportInclude
+                    sections={SECTIONS}
+                    value={form}
+                    onChange={({ sections, hidden }) => change({ sections, hidden })}
+                />
                 <p className="Admin-note">
                     Each section lists that week's records by their dates, then anything missing, such as a troop not
                     monitored or a day with no milk total.
@@ -169,7 +154,7 @@ export default function WeeklyReports() {
                 </div>
             </section>
             {/* (your saved week: a new one starts the weeks again) */}
-            <PastReports key={saved.weekStarts} weekStarts={saved.weekStarts} sections={saved.sections} />
+            <PastReports key={saved.weekStarts} weekStarts={saved.weekStarts} sections={saved.sections} hidden={saved.hidden} />
         </>
     );
 }

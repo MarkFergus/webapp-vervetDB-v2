@@ -39,9 +39,10 @@ const FACTS = {
     babyCarePlaces: [90, 91],
     namedBy: { 1: "Sam", 2: "Sam", 3: "Jo" },
     integrations: [
-        { id: 1, monkeyId: 1, startedOn: "2026-11-01", kind: "foster_mum", status: "active", place: "Dreamland B" },
-        { id: 2, monkeyId: 8, startedOn: "2026-05-01", kind: "adult", status: "completed", place: null },
-        { id: 3, monkeyId: 3, startedOn: "2026-05-01", kind: "group", status: "cancelled", place: null },
+        { id: 1, monkeyId: 1, startedOn: "2026-11-01", endedOn: "2026-11-15", kind: "foster_mum", status: "completed", place: "Dreamland B" },
+        { id: 2, monkeyId: 8, startedOn: "2026-05-01", endedOn: "2026-06-01", kind: "adult", status: "completed", place: null },
+        { id: 3, monkeyId: 3, startedOn: "2026-05-01", endedOn: "2026-05-20", kind: "group", status: "cancelled", place: null },
+        { id: 4, monkeyId: 2, startedOn: "2026-11-10", kind: "foster_mum", status: "active", place: "Dreamland B" },
     ],
     vetVisits: [
         { monkeyId: 3, date: "2026-03-02", practice: "serala", practiceOther: "", reason: "assessment" },
@@ -61,7 +62,7 @@ const FACTS = {
 };
 
 describe("the workings", () => {
-    test("groups: arrivals from outside, orphans only for babies, troop babies born this year, releases, integrations (not cancelled)", () => {
+    test("groups: arrivals from outside, orphans only for babies, troop babies born this year, releases, integrations (completed only)", () => {
         const g = yearGroups(FACTS, 2026);
         expect(g.arrivals.map((x) => x.name)).toEqual(["Mabel", "Masko", "Muse"]);
         expect(g.orphans.map((x) => x.name)).toEqual(["Masko", "Muse"]);
@@ -69,7 +70,6 @@ describe("the workings", () => {
         expect(g.released.map((x) => x.name)).toEqual(["Rex"]);
         expect(g.foster.map((i) => i.monkey.name)).toEqual(["Masko"]);
         expect(g.adult.map((i) => i.monkey.name)).toEqual(["Juno"]);
-        expect(g.cancelled).toBe(1);
     });
 
     test("troop babies with no birth date: by birth year", () => {
@@ -110,7 +110,7 @@ describe("the workings", () => {
             "thanks",
         ]);
         const numbers = slides[1].tiles.map((t) => [t.what, t.n]);
-        expect(numbers).toContainEqual(["Baby Arrivals", 2]);
+        expect(numbers).toContainEqual(["Orphan Arrivals", 2]);
         expect(numbers).toContainEqual(["Troop Babies Born", 1]);
         expect(numbers).toContainEqual(["Integrations", 2]);
         // (none added: not shown)
@@ -120,9 +120,9 @@ describe("the workings", () => {
     });
 
     test("more than 12 babies: more slides", () => {
-        const many = Array.from({ length: 14 }, (_, i) => m(100 + i, `Baby ${i}`, { arrivalDate: "2026-09-01", year: 2025, arrivalPlaceId: 90 }));
+        const many = Array.from({ length: 14 }, (_, i) => m(100 + i, `Baby ${i}`, { arrivalDate: "2026-09-01", year: 2025, arrivalReason: "orphaned", arrivalPlaceId: 90 }));
         const slides = yearEndSlides({ ...FACTS, monkeys: many, integrations: [] }, 2026);
-        expect(slides.filter((s) => s.id.startsWith("orphans")).map((s) => s.kicker)).toEqual(["Baby Arrivals · 1 of 2", "Baby Arrivals · 2 of 2"]);
+        expect(slides.filter((s) => s.id.startsWith("orphans")).map((s) => s.kicker)).toEqual(["Orphan Arrivals · 1 of 2", "Orphan Arrivals · 2 of 2"]);
     });
 
     test("lines: the year's own, else the app's; empty hides it", () => {
@@ -189,17 +189,18 @@ describe("the page", () => {
     });
 });
 
-describe("Baby Arrivals: under 1 year old on arrival, into Baby Care (not by Arrival Reason)", () => {
+describe("Orphan Arrivals: under 1 year old on arrival, into Baby Care (before 2026–27: Orphaned)", () => {
     const BC = [90, 91];
-    test("before the 2026–27 season: age alone", () => {
-        const baby = m(1, "A", { arrivalDate: "2025-11-03", year: 2025, arrivalPlaceId: null });
+    test("before the 2026–27 season: under 1 and Orphaned (not with their mother, e.g. confiscated), wherever they went", () => {
+        const baby = m(1, "A", { arrivalDate: "2025-11-03", year: 2025, arrivalReason: "orphaned", arrivalPlaceId: null });
         expect(isOrphanArrival(baby, BC)).toBe(true);
         expect(isOrphanArrival({ ...baby, arrivalPlaceId: 5 }, BC)).toBe(true);
+        expect(isOrphanArrival({ ...baby, arrivalReason: "confiscated" }, BC)).toBe(false);
         expect(isOrphanArrival({ ...baby, year: 2024 }, BC)).toBe(false);
         expect(isOrphanArrival({ ...baby, year: null }, BC)).toBe(false);
     });
 
-    test("from 1 October 2026: both needed", () => {
+    test("from 1 October 2026: both needed (whatever the Arrival Reason)", () => {
         const baby = m(1, "A", { arrivalDate: "2026-10-03", birthDate: "2026-09-20", arrivalPlaceId: 90 });
         expect(isOrphanArrival(baby, BC)).toBe(true);
         // (into Quarantine)

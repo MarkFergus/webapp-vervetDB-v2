@@ -1506,17 +1506,21 @@ const toAppIntegration = (row) => ({
     kind: row.kind,
     status: row.status,
     statusOn: row.status_on ?? null,
+    endedOn: row.ended_on ?? null,
     place: row.place ?? null,
     loggedByName: row.logged_by_name ?? null,
 });
 
 // The integrations going on now (Active or On Hold), earliest first. Throws if the database
 // hasn't got them yet (error.code "42P01" / "PGRST205"), or can't be reached.
-export async function loadIntegrations() {
-    const { data, error } = await supabase
-        .from("integrations")
-        .select("id, monkey_id, started_on, kind, status, logged_by_name")
-        .in("status", ["active", "on_hold"])
+// endedSince ("2026-11-16"): also those completed or cancelled on or after
+// that day (Reports' Enter: still to report on for that week)
+export async function loadIntegrations({ endedSince = null } = {}) {
+    const query = supabase.from("integrations").select("id, monkey_id, started_on, ended_on, kind, status, logged_by_name");
+    const { data, error } = await (endedSince
+        ? query.or(`status.in.(active,on_hold),ended_on.gte.${endedSince}`)
+        : query.in("status", ["active", "on_hold"])
+    )
         .order("started_on")
         .order("id");
     if (error) throw error;
@@ -2730,20 +2734,27 @@ export async function saveStaffRole(userId, role) {
 }
 
 // Weekly Reports (supabase/weekly-reports.sql, admins only): your own
-// settings ({ enabled, weekStarts, sendDay, sendHour, sections }), or null
+// settings ({ enabled, weekStarts, sendDay, sendHour, sections, hidden }), or null
 // if you haven't saved any yet. Throws a message to show.
 export async function loadWeeklySettings(userId) {
     const { data, error } = await supabase
         .from("weekly_report_settings")
-        .select("enabled, week_starts, send_day, send_hour, sections")
+        .select("enabled, week_starts, send_day, send_hour, sections, hidden_groups")
         .eq("user_id", userId)
         .maybeSingle();
     if (error) {
-        if (isOlderDatabase(error)) throw new Error("Weekly Reports aren't ready yet: supabase/weekly-reports.sql needs to be run.");
+        if (isOlderDatabase(error)) throw new Error("Weekly Reports aren't ready yet: supabase/report-options.sql needs to be run.");
         throw new Error("Couldn't load your Weekly Reports settings. Please check your connection and try again.");
     }
     return data
-        ? { enabled: data.enabled, weekStarts: data.week_starts, sendDay: data.send_day, sendHour: data.send_hour, sections: data.sections }
+        ? {
+              enabled: data.enabled,
+              weekStarts: data.week_starts,
+              sendDay: data.send_day,
+              sendHour: data.send_hour,
+              sections: data.sections,
+              hidden: data.hidden_groups ?? [],
+          }
         : null;
 }
 
@@ -2756,10 +2767,11 @@ export async function saveWeeklySettings(userId, settings) {
         send_day: settings.sendDay,
         send_hour: settings.sendHour,
         sections: settings.sections,
+        hidden_groups: settings.hidden,
     });
     if (error) {
         console.error("Saving Weekly Reports settings failed:", error);
-        if (isOlderDatabase(error)) throw new Error("Weekly Reports aren't ready yet: supabase/weekly-reports.sql needs to be run.");
+        if (isOlderDatabase(error)) throw new Error("Weekly Reports aren't ready yet: supabase/report-options.sql needs to be run.");
         if (error.code === "42501") throw new Error("The database didn't allow this. Are you still signed in as an admin?");
         throw saveProblem(error);
     }

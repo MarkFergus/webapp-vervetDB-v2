@@ -6,7 +6,7 @@
 // Their PM bowl is cut small when their AM plate is (no setting of its own).
 // Only for monkeys in an introcage (not a troop, or a care unit's area),
 // living there or staying there for now (places.js).
-import { ageInYears } from "./ages";
+import { ageOf } from "./ages";
 import { currentIntrocage } from "./places";
 import { ordinal } from "./enclosures";
 
@@ -28,7 +28,7 @@ export const hasFeeding = (monkey) =>
 // says; that comes back into force when it returns), else its Fed By
 export const fedBy = (monkey) => (monkey.inSickbay ? "sickbay" : monkey.feeding.fedBy);
 
-export const isBaby = (monkey, today = new Date()) => ageInYears(monkey.year, today) === 0;
+export const isBaby = (monkey, today = new Date()) => ageOf(monkey, today) === 0;
 
 // A baby's feed is fixed, whatever is recorded: 1 AM plate, cut small + fruit,
 // and 1 PM bowl, cut small (babies in a cage share one plate: see amSummary)

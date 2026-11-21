@@ -30,7 +30,7 @@ export function MonkeyListHeader() {
 //   newArrival: its New Arrival tag (showsNewArrival: its first 14 days in a
 //   care unit; a small badge, bottom left)
 //   stayingIn: the introcage it's staying in for now (a small badge)
-function MonkeyRow({ name, sex, year, troop, inIntrocage = false, inSickbay = false, stayingIn = null, newArrival = false, injuredRescue = false, chip, img, onClick }) {
+function MonkeyRow({ name, sex, year, birthDate = null, troop, inIntrocage = false, inSickbay = false, stayingIn = null, newArrival = false, injuredRescue = false, chip, img, onClick }) {
     // The same as the cards, e.g. "Abby, female, born 2018, Global troop"
     const label = [
         name,
@@ -45,7 +45,7 @@ function MonkeyRow({ name, sex, year, troop, inIntrocage = false, inSickbay = fa
     ].join(", ");
     const sexWord = sex === "male" ? "Male" : sex === "female" ? "Female" : "–";
     const SexIcon = sex === "male" ? IconMars : sex === "female" ? IconVenus : null;
-    const age = ageLabel(year) === "Age unknown" ? "Unknown" : ageLabel(year);
+    const age = ageLabel({ year, birthDate }) === "Age unknown" ? "Unknown" : ageLabel({ year, birthDate });
 
     return (
         <button type="button" className="MonkeyRow" onClick={onClick} aria-label={label}>
@@ -91,7 +91,7 @@ function MonkeyRow({ name, sex, year, troop, inIntrocage = false, inSickbay = fa
                         </span>
                     )}
                     {year && <span className="MonkeyRow-metaYear">{year}</span>}
-                    <span>{year ? ageLabel(year) : "Age ?"}</span>
+                    <span>{year || birthDate ? ageLabel({ year, birthDate }) : "Age ?"}</span>
                 </span>
             </span>
             {/* The troop ("Skunkey"), or the introcage ("H&B C1") */}

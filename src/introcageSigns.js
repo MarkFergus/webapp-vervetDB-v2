@@ -10,7 +10,7 @@
 // instead (e.g. "Usually opened for Koko D group"), as on its page.
 // At the bottom right, a QR code: a phone camera opens the introcage's page
 // on vervetDB (by its id, so renaming it never breaks a printed sign).
-import { ageInYears } from "./ages";
+import { ageOf } from "./ages";
 import { bySection, introcagesOf, residents } from "./enclosures";
 import { fullName } from "./places";
 import { REPORT_FONT, textWidth } from "./pdfTextWidth";
@@ -73,12 +73,12 @@ export function matchChoices(choices, typed) {
 
 // For ordering a sign's monkeys, oldest first: age in years (no birth
 // year: older than anyone). Same age: A–Z, as residents() gives them.
-const oldness = (monkey, today) => ageInYears(monkey.year, today) ?? Infinity;
+const oldness = (monkey, today) => ageOf(monkey, today) ?? Infinity;
 
 // "Female · 7 years old" (sex only if known; "Age Unknown" with no birth year)
 function details(monkey, today) {
     const sex = monkey.sex === "female" ? "Female" : monkey.sex === "male" ? "Male" : null;
-    const age = ageInYears(monkey.year, today);
+    const age = ageOf(monkey, today);
     const ageWords = age === null ? "Age Unknown" : age === 0 ? "Baby" : age === 1 ? "1 year old" : `${age} years old`;
     return [sex, ageWords].filter(Boolean).join(" · ");
 }

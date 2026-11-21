@@ -12,6 +12,7 @@ import {
     updateIntegrationStatus,
 } from "./monkeyData";
 import { checkReports, integrationChoices, integrationPlace, reportFrom } from "./integrations";
+import { mondayOf } from "./babyRecords";
 
 vi.mock("./monkeyData", async (importOriginal) => ({
     ...(await importOriginal()),
@@ -315,6 +316,27 @@ describe("Reports", () => {
         await user.click(screen.getByRole("button", { name: "Save All" }));
         expect(screen.getByText("Please give the From and To dates.")).toBeInTheDocument();
         expect(addIntegrationReports).not.toHaveBeenCalled();
+    });
+
+    test("one completed this week: still there (asked for), From the week's Monday (or its start), To the day it ended", async () => {
+        const monday = mondayOf(today());
+        loadIntegrations.mockResolvedValue([
+            active(10, 1, "2026-10-01"),
+            { ...active(11, 2, "2026-10-15"), status: "completed", endedOn: today() },
+        ]);
+        loadLatestReportDates.mockResolvedValue({ 2: today() });
+        open("records/integration/reports");
+        await waitFor(() => expect(screen.getByLabelText("To, Rudi")).toHaveValue(today()));
+        expect(loadIntegrations).toHaveBeenCalledWith({ endedSince: monday });
+        expect(screen.getByLabelText("From, Rudi")).toHaveValue(monday);
+        expect(screen.getByText("Rudi").closest("li")).toHaveTextContent(/Completed/);
+        expect(screen.getByLabelText("From, Poppy")).toHaveValue("2026-10-01");
+    });
+
+    test("Current Integrations: only those still going on", async () => {
+        open("records/integration/current");
+        await waitFor(() => expect(loadIntegrations).toHaveBeenCalled());
+        expect(loadIntegrations).toHaveBeenCalledWith(undefined);
     });
 
     test("none going on: points to Current Integrations", async () => {

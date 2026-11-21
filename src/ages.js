@@ -1,12 +1,23 @@
 // Monkey ages. A monkey's "year" is its birth season, July to June: 2016
-// means born between July 2016 and June 2017. Everyone counts as a year
-// older on 1 October (the Foundation's default birthday).
+// means born between July 2016 and June 2017. A new season starts on
+// 1 July (as the sanctuary's babies do).
+// Ages: from their birth date (exact or approx.) when they have one (ageOf);
+// else from their birth year, everyone a year older on 1 October (the
+// Foundation's default birthday). Seasonal age groups (deworming's adults,
+// the Profile Book's sections) go by the birth year alone (ageInYears).
 
-const BIRTHDAY_MONTH = 9; // October (months count from 0)
+const SEASON_MONTH = 6; // July (months count from 0)
+const BIRTHDAY_MONTH = 9; // October
 
-// The season of this year's babies: the most recent one whose 1 October
-// birthday hasn't come yet. On 30 Sep 2026 that's 2025; from 1 Oct 2026, 2026.
+// This season: the most recent one whose 1 July has come. On 30 Jun 2026
+// that's 2025; from 1 Jul 2026, 2026.
 export function currentBabySeason(today = new Date()) {
+    const year = today.getFullYear();
+    return today.getMonth() >= SEASON_MONTH ? year : year - 1;
+}
+
+// (ages by birth year: the season whose 1 October birthday has come)
+function birthdaySeason(today) {
     const year = today.getFullYear();
     return today.getMonth() >= BIRTHDAY_MONTH ? year : year - 1;
 }
@@ -22,7 +33,26 @@ export function seasonOf(date) {
 // the year isn't known
 export function ageInYears(year, today = new Date()) {
     if (!year) return null;
-    return Math.max(0, currentBabySeason(today) - Number(year));
+    return Math.max(0, birthdaySeason(today) - Number(year));
+}
+
+// Age in whole years from a birth date ("2025-12-04"), by their real
+// birthday
+export function yearsFromBirthDate(birthDate, today = new Date()) {
+    const [by, bm, bd] = birthDate.split("-").map(Number);
+    const month = today.getMonth() + 1;
+    const before = month < bm || (month === bm && today.getDate() < bd);
+    return Math.max(0, today.getFullYear() - by - (before ? 1 : 0));
+}
+
+// A monkey's age in whole years ({ birthDate, year }): from their birth date
+// if they have one, else their birth year (ageInYears); null if neither.
+// (A plain birth year works too.)
+export function ageOf(monkey, today = new Date()) {
+    if (monkey !== null && typeof monkey === "object") {
+        return monkey.birthDate ? yearsFromBirthDate(monkey.birthDate, today) : ageInYears(monkey.year, today);
+    }
+    return ageInYears(monkey, today);
 }
 
 // An age from a birth date ("2026-10-20"), as precise as it's useful:
@@ -53,16 +83,18 @@ export function ageFromBirthDate(birthDate, today = new Date()) {
 
 // Short, for cards and the pop-up: "9 yrs old", "1 yr old", "Baby" (under 1),
 // "Age unknown"
-export function ageLabel(year, today = new Date()) {
-    const age = ageInYears(year, today);
+//   who: a monkey ({ birthDate, year }: ageOf) or a birth year
+export function ageLabel(who, today = new Date()) {
+    const age = ageOf(who, today);
     if (age === null) return "Age unknown";
     if (age === 0) return "Baby";
     return age === 1 ? "1 yr old" : `${age} yrs old`;
 }
 
 // "(10 years old)", "(1 year old)", "(Baby)" for under 1, or "" if unknown
-export function ageText(year, today = new Date()) {
-    const age = ageInYears(year, today);
+//   who: as ageLabel's
+export function ageText(who, today = new Date()) {
+    const age = ageOf(who, today);
     if (age === null) return "";
     if (age === 0) return "(Baby)";
     return age === 1 ? "(1 year old)" : `(${age} years old)`;

@@ -66,17 +66,52 @@
     padding: 0;
 }
 
+/* (each section and its sub-options: ReportInclude.jsx) */
+.Weekly-option {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.Weekly-option:last-child {
+    border-bottom: none;
+}
+
 .Weekly-section {
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--line);
     cursor: pointer;
 }
 
-.Weekly-section:last-child {
-    border-bottom: none;
+/* the section's groups: small tick boxes side by side, under its title */
+.Weekly-subTicks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 6px 0 0 28px;
+}
+
+.Weekly-subTicks label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.Weekly-subTicks label.is-off {
+    color: var(--text-3, var(--text-2));
+    opacity: 0.6;
+    cursor: default;
+}
+
+/* (quieter than the sections' green: a soft grey) */
+.Weekly-subTicks input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--text-2);
 }
 
 .Weekly-section input {

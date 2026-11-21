@@ -982,7 +982,7 @@ function Modal({
                                         <li data-drop={monkey.year ? "2" : "1"}>
                                             {monkey.year ? `Born ${monkey.year}` : "Birth year unknown"}
                                         </li>
-                                        {monkey.year && <li>{ageLabel(monkey.year)}</li>}
+                                        {(monkey.year || monkey.birthDate) && <li>{ageLabel(monkey)}</li>}
                                         {/* (and last of all, the chip) */}
                                         {/* The chip: its icon and number ("Chip" is read out) */}
                                         <li data-drop="3" title="Microchip">

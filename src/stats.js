@@ -4,7 +4,7 @@
 // with unknown ages counted on their own.
 // Everything goes by where a monkey lives (its home): a monkey in Sickbay
 // or staying in an introcage for now still counts with its troop.
-import { AGE_GROUPS, ageFromBirthDate, ageInYears, currentBabySeason } from "./ages";
+import { AGE_GROUPS, ageFromBirthDate, ageOf, currentBabySeason } from "./ages";
 import { homeName, inIntrocage } from "./places";
 import { hasTroop, isEnclosure } from "./enclosures";
 import { amPlate, fedBy, hasFeeding } from "./feeding";
@@ -54,7 +54,7 @@ export function statsFor(monkeys) {
     let troop = 0;
     for (const m of monkeys) {
         sex[m.sex === "female" || m.sex === "male" ? m.sex : "unknown"] += 1;
-        const age = ageInYears(m.year);
+        const age = ageOf(m);
         if (age === null) {
             ages.unknown += 1;
         } else {

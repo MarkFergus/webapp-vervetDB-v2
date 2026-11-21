@@ -538,6 +538,7 @@ function MonkeyGroup({ title, monkeys, onOpen, empty, ...fold }) {
                             name={m.name}
                             sex={m.sex}
                             year={m.year}
+                            birthDate={m.birthDate}
                             troop={placeName(m)}
                             inIntrocage={inIntrocage(m)}
                             inSickbay={m.inSickbay}

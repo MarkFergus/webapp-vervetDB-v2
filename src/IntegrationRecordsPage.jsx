@@ -11,7 +11,7 @@ import {
 } from "./monkeyData";
 import { summaryDate } from "./feeding";
 import { fullName } from "./places";
-import { dayText } from "./babyRecords";
+import { dayText, mondayOf } from "./babyRecords";
 import {
     INTEGRATION_KINDS,
     INTEGRATION_STATUSES,
@@ -34,7 +34,8 @@ import { BabyPhoto } from "./PagePicker";
 import "./IntegrationRecordsPage.css";
 
 // Records → Integration (staff; entering: editors and admins, canEnter):
-//   Reports                Enter: the monkeys with an integration going on,
+//   Reports                Enter: the monkeys with an integration going on
+//                          (or ended this week, Monday to Sunday),
 //                          each with From and To dates and its report (up
 //                          to 1000 characters), saved together with Save
 //                          All. They show on the monkey's Full Profile
@@ -53,11 +54,12 @@ const longDate = (date) => summaryDate(new Date(`${date}T00:00:00`));
 
 // The integrations going on, loaded when the page opens. list: null
 // (loading), "failed", "not-ready" (integrations.sql not run yet), or them.
-function useIntegrations() {
+//   endedSince: also those ended on or after that day (loadIntegrations')
+function useIntegrations(endedSince = null) {
     const [list, setList] = useState(null);
     const reload = useCallback(async () => {
         try {
-            const found = await loadIntegrations();
+            const found = await loadIntegrations(endedSince ? { endedSince } : undefined);
             setList(found);
             return found;
         } catch (error) {
@@ -65,7 +67,7 @@ function useIntegrations() {
             setList(["42P01", "PGRST205"].includes(error?.code) ? "not-ready" : "failed");
             return null;
         }
-    }, []);
+    }, [endedSince]);
     useEffect(() => {
         reload();
     }, [reload]);
@@ -206,9 +208,12 @@ function ReportsView({ monkeys }) {
     );
 }
 
-// Enter: a report for each monkey being integrated, then Save All
+// Enter: a report for each monkey being integrated, then Save All. Those
+// completed or cancelled this week (Monday to Sunday) stay until the week's
+// over, as they were being integrated during it: From the week's Monday (or
+// the day it started), To the day it ended.
 function ReportsEnter({ monkeys, canEnter = true }) {
-    const { list } = useIntegrations();
+    const { list } = useIntegrations(mondayOf(dayText(new Date())));
     const ready = Array.isArray(list);
     // Each one's latest report end ({ monkeyId: date }), for From
     const [latest, setLatest] = useState(null);
@@ -224,7 +229,12 @@ function ReportsEnter({ monkeys, canEnter = true }) {
     const startRows = useCallback(
         (dates) =>
             Object.fromEntries(
-                list.map((i) => [i.monkeyId, { from: reportFrom(dates[i.monkeyId], i.startedOn), to: dayText(new Date()), report: "" }])
+                list.map((i) => [
+                    i.monkeyId,
+                    isCurrent(i.status)
+                        ? { from: reportFrom(dates[i.monkeyId], i.startedOn), to: dayText(new Date()), report: "" }
+                        : { from: [i.startedOn, mondayOf(i.endedOn)].sort().at(-1), to: i.endedOn, report: "" },
+                ])
             ),
         [list]
     );
@@ -307,6 +317,9 @@ function ReportsEnter({ monkeys, canEnter = true }) {
                                     </label>
                                     <span className="RecordsPage-place">
                                         {fullName(integrationPlace(monkey) ?? "")} · {INTEGRATION_KINDS[integration.kind]}
+                                        {!isCurrent(integration.status) && integration.endedOn && (
+                                            <> · {INTEGRATION_STATUSES[integration.status]} {longDate(integration.endedOn)}</>
+                                        )}
                                     </span>
                                 </div>
                                 <span className="IntegrationPage-last">
