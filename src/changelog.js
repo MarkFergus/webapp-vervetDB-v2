@@ -21,6 +21,17 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.10.0",
+        date: "2026-11-21",
+        changes: [
+            "Added archived monkeys' Full Profiles for staff, from the lists they're in",
+            "Improved ages: worked out from birth dates",
+            "Improved baby seasons: a new season starts on 1 July",
+            "Improved Born Here arrivals: Arrival Date is the Birth Date",
+            "Improved Integration reports: integrations ended this week stay until it's over",
+        ],
+    },
+    {
         version: "2.9.1",
         date: "2026-11-18",
         changes: [
