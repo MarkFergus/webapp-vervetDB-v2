@@ -4,6 +4,7 @@
 // plain words instead of being refused by the database.
 
 import { seasonOf } from "./ages";
+import { isBornHere } from "./arrival";
 
 // Shown on cards when a monkey has no photo yet
 export const PLACEHOLDER_PHOTO = "https://i.ibb.co/2YvYtBJ/blank-image-min.jpg";
@@ -179,8 +180,12 @@ export function checkForm(form, choices, thisYear = new Date().getFullYear()) {
             // something in an introcage), so a move back finds it again
             ...(form.feeding && { feeding: form.feeding }),
             ...(form.species !== undefined && { species: form.species }),
-            ...(form.arrivalDate !== undefined && { arrivalDate: form.arrivalDate, arrivalReason: form.arrivalReason }),
-            ...(form.arrivalCondition !== undefined && { arrivalCondition: form.arrivalCondition }),
+            // (born here: arrived on their birth date, and no Condition Received)
+            ...(form.arrivalDate !== undefined && {
+                arrivalDate: isBornHere(form.arrivalReason) && birthDate && !errors.birthDate ? birthDate : form.arrivalDate,
+                arrivalReason: form.arrivalReason,
+            }),
+            ...(form.arrivalCondition !== undefined && { arrivalCondition: isBornHere(form.arrivalReason) ? "" : form.arrivalCondition }),
             // (only boys can be: anyone else, no)
             ...(form.vasectomised !== undefined && { vasectomised: sex === "male" && form.vasectomised === "yes" }),
             ...(form.birthDate !== undefined && {

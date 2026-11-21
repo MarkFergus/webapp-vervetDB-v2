@@ -164,8 +164,8 @@
     border: none;
 }
 
-/* Tappable: one still here (its pop-up), or for admins an archived one
-   (their Full Profile in the Monkey Archive) */
+/* Tappable: one still here (its pop-up), or for staff an archived one
+   (their Full Profile) */
 button.LatestNews-name,
 a.LatestNews-name {
     cursor: pointer;

@@ -15,3 +15,11 @@ export const ARRIVAL_CONDITIONS = {
     injured: "Injured",
     sick: "Sick",
 };
+
+// Born at the sanctuary: their Arrival Date is their Birth Date (each fills
+// in the other in the forms), and the arrival fields that don't fit them
+// (Condition Received, Area of Origin) say Not Applicable on
+// their Full Profile and are left out of the forms
+export const BORN_HERE = "born_here";
+export const isBornHere = (reason) => reason === BORN_HERE;
+export const NOT_APPLICABLE = "Not Applicable";

@@ -326,3 +326,13 @@
     font-weight: 700;
     color: var(--amber-text);
 }
+
+/* (an archived monkey's name: a link to their Full Profile, in blue like
+   Latest News' names) */
+a.RecordsPage-name.Meds-archivedLink {
+    color: var(--accent);
+    text-decoration: none;
+}
+a.RecordsPage-name.Meds-archivedLink:hover {
+    text-decoration: underline;
+}

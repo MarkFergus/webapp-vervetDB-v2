@@ -216,6 +216,43 @@ describe("#admin", () => {
     });
 });
 
+describe("#archived (an archived monkey's Full Profile, looking only)", () => {
+    test("not signed in: sent home", async () => {
+        vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: null } });
+        vi.spyOn(supabase.auth, "onAuthStateChange").mockReturnValue({ data: { subscription: { unsubscribe: () => {} } } });
+        window.location.hash = "#archived/poppy-12";
+        render(
+            <AuthProvider>
+                <ShowPage route="archived/poppy-12" editable />
+            </AuthProvider>
+        );
+        await waitFor(() => expect(window.location.hash).toBe(""));
+    });
+
+    test("admins: their page in the Monkey Archive", async () => {
+        fakeSupabase();
+        window.location.hash = "#archived/poppy-12";
+        render(
+            <AuthProvider>
+                <ShowPage route="archived/poppy-12" editable />
+            </AuthProvider>
+        );
+        await waitFor(() => expect(window.location.hash).toBe("#admin/archive/poppy-12"));
+    });
+
+    test("staff: stay on it", async () => {
+        fakeSupabase({ admin: false });
+        window.location.hash = "#archived/poppy-12";
+        render(
+            <AuthProvider>
+                <ShowPage route="archived/poppy-12" editable />
+            </AuthProvider>
+        );
+        expect(await screen.findByRole("link", { name: /Back/ })).toBeInTheDocument();
+        expect(window.location.hash).toBe("#archived/poppy-12");
+    });
+});
+
 describe("#records", () => {
     test("not signed in: sent home", async () => {
         vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: null } });

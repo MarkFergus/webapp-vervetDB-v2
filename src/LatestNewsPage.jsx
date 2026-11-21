@@ -4,7 +4,7 @@ import { supabase } from "./supabase";
 import { useAuth } from "./auth";
 import { dayLabel } from "./MyChanges";
 import { fullName } from "./places";
-import { archivePageHash } from "./monkeyStatus";
+import { archivePageHash, archivedProfileHash } from "./monkeyStatus";
 import "./LatestNewsPage.css";
 
 // Latest News (#news, in the menu): what's happened at the sanctuary in
@@ -146,8 +146,8 @@ function LatestNewsPage({ monkeys = [], onOpenMonkey, inert = false }) {
                                         <p className="LatestNews-heading">
                                             <span className="LatestNews-kind">{kind.word}</span>
                                             {/* (still at the sanctuary: tap for its pop-up; archived
-                                                (released, deceased…): admins open their Full Profile in
-                                                the Monkey Archive; always in blue) */}
+                                                (released, deceased…): staff open their Full Profile
+                                                (admins: in the Monkey Archive); always in blue) */}
                                             {monkey && onOpenMonkey ? (
                                                 <button
                                                     type="button"
@@ -156,8 +156,11 @@ function LatestNewsPage({ monkeys = [], onOpenMonkey, inert = false }) {
                                                 >
                                                     {item.name}
                                                 </button>
-                                            ) : !monkey && isAdmin && item.monkey_id != null ? (
-                                                <a className="LatestNews-name" href={archivePageHash({ id: item.monkey_id, name: item.name })}>
+                                            ) : !monkey && staff && item.monkey_id != null ? (
+                                                <a
+                                                    className="LatestNews-name"
+                                                    href={(isAdmin ? archivePageHash : archivedProfileHash)({ id: item.monkey_id, name: item.name })}
+                                                >
                                                     {item.name}
                                                 </a>
                                             ) : (

@@ -1,5 +1,6 @@
 import { ageOn, intakeReport, intakeYears, INTAKE_LISTS } from "./intakeReport";
 import { sheetRows } from "./intakeExcel";
+import { pdfColumns } from "./IntakePDF";
 
 const monkey = (fields) => ({
     sex: "female",
@@ -103,7 +104,14 @@ test("Excel: each sheet has the title, the list's band, orange headings, then th
     expect(rows[3][0].backgroundColor).toBe("#FFB86C");
     expect(rows[4].map((c) => c.value)).toEqual(["1", "12th June 2024", "Rokk", "M", "Vervet", "", "Back to their troop in Tzaneen"]);
     expect(rows).toHaveLength(5);
+    // (each monkey's row: 2 lines high, wrapped)
+    expect(rows[4].every((c) => c.height === 30 && c.wrap)).toBe(true);
     // none: says so
     const empty = sheetRows({ ...list("released"), rows: [] }, 2024, "today");
     expect(empty.at(-1)[0].value).toBe("No releases");
+});
+
+test("PDF: just the basic details (no notes columns)", () => {
+    for (const l of INTAKE_LISTS) expect(pdfColumns(l).map((c) => c.key)).not.toContain("notes");
+    expect(pdfColumns(list("deceased")).map((c) => c.label)).toEqual(["No.", "Date of Death", "Name", "Sex", "Species", "Troop"]);
 });

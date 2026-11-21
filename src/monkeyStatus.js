@@ -55,6 +55,17 @@ export const ARCHIVE_ROUTE = "admin/archive";
 
 export const archivePageHash = (monkey) => `#${ARCHIVE_ROUTE}/${slug(monkey.name)}-${monkey.id}`;
 
+// An archived monkey's Full Profile for staff, looking only (from a list
+// they're in, e.g. Vet Visits): #archived/<name>-<id>. Admins following one
+// go to their page in the Monkey Archive. (The archive list itself stays
+// admins only.)
+export const ARCHIVED_ROUTE = "archived";
+export const archivedProfileHash = (monkey) => `#${ARCHIVED_ROUTE}/${slug(monkey.name ?? "monkey")}-${monkey.id}`;
+export function archivedIdFromRoute(route) {
+    const match = /^archived\/(?:.*-)?(\d+)$/.exec(route);
+    return match ? Number(match[1]) : null;
+}
+
 // The archived monkey's id from the route, or null (the list itself)
 export function archiveIdFromRoute(route) {
     const match = /^admin\/archive\/(?:.*-)?(\d+)$/.exec(route);

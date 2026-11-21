@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { byMonth, funFacts, lineOf, troopBabiesIn, yearEndSlides, yearGroups } from "./yearEndRules";
-import { photosAddedIn, realPhoto } from "./yearEndData";
+import { byMonth, funFacts, isOrphanArrival, lineOf, troopBabiesIn, underOneOn, yearEndSlides, yearGroups } from "./yearEndRules";
+import { babyCarePlaces, photosAddedIn, realPhoto } from "./yearEndData";
 import YearEndPresentation from "./YearEndPresentation";
 import * as data from "./yearEndData";
 
@@ -24,17 +24,19 @@ const m = (id, name, more = {}) => ({
 });
 
 const MONKEYS = [
-    m(1, "Masko", { arrivalDate: "2026-10-03", arrivalReason: "orphaned", photo: PHOTO, photos: [PHOTO] }),
-    m(2, "Muse", { arrivalDate: "2026-10-20", arrivalReason: "orphaned" }),
+    m(1, "Masko", { arrivalDate: "2026-10-03", arrivalReason: "orphaned", birthDate: "2026-09-20", arrivalPlaceId: 90, photo: PHOTO, photos: [PHOTO] }),
+    m(2, "Muse", { arrivalDate: "2026-10-20", arrivalReason: "injured", year: 2026, arrivalPlaceId: 91 }),
     m(3, "Mabel", { arrivalDate: "2026-03-01", arrivalReason: "injured", year: 2012 }),
     m(4, "Pip", { arrivalReason: "born_here", birthDate: "2026-11-02", troop: "Goliath" }),
     m(5, "Old Born", { arrivalReason: "born_here", birthDate: "2025-11-02", troop: "Goliath" }),
     m(6, "Rex", { status: "released", statusOn: "2026-06-10", troop: "H&B", photo: PHOTO }),
-    m(7, "Fern", { arrivalDate: "2025-12-30", arrivalReason: "orphaned" }),
+    m(7, "Fern", { arrivalDate: "2025-12-30", arrivalReason: "orphaned", year: 2025, arrivalPlaceId: 90 }),
     m(8, "Juno", {}),
 ];
 const FACTS = {
     monkeys: MONKEYS,
+    // (Baby Care and an area of it)
+    babyCarePlaces: [90, 91],
     namedBy: { 1: "Sam", 2: "Sam", 3: "Jo" },
     integrations: [
         { id: 1, monkeyId: 1, startedOn: "2026-11-01", kind: "foster_mum", status: "active", place: "Dreamland B" },
@@ -118,7 +120,7 @@ describe("the workings", () => {
     });
 
     test("more than 12 babies: more slides", () => {
-        const many = Array.from({ length: 14 }, (_, i) => m(100 + i, `Baby ${i}`, { arrivalDate: "2026-09-01", arrivalReason: "orphaned" }));
+        const many = Array.from({ length: 14 }, (_, i) => m(100 + i, `Baby ${i}`, { arrivalDate: "2026-09-01", year: 2025, arrivalPlaceId: 90 }));
         const slides = yearEndSlides({ ...FACTS, monkeys: many, integrations: [] }, 2026);
         expect(slides.filter((s) => s.id.startsWith("orphans")).map((s) => s.kicker)).toEqual(["Baby Arrivals · 1 of 2", "Baby Arrivals · 2 of 2"]);
     });
@@ -184,5 +186,45 @@ describe("the page", () => {
         await user.click(screen.getByRole("button", { name: "Edit Lines" }));
         expect(screen.getByText(/can't be saved until supabase\/year-end.sql/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    });
+});
+
+describe("Baby Arrivals: under 1 year old on arrival, into Baby Care (not by Arrival Reason)", () => {
+    const BC = [90, 91];
+    test("before the 2026–27 season: age alone", () => {
+        const baby = m(1, "A", { arrivalDate: "2025-11-03", year: 2025, arrivalPlaceId: null });
+        expect(isOrphanArrival(baby, BC)).toBe(true);
+        expect(isOrphanArrival({ ...baby, arrivalPlaceId: 5 }, BC)).toBe(true);
+        expect(isOrphanArrival({ ...baby, year: 2024 }, BC)).toBe(false);
+        expect(isOrphanArrival({ ...baby, year: null }, BC)).toBe(false);
+    });
+
+    test("from 1 October 2026: both needed", () => {
+        const baby = m(1, "A", { arrivalDate: "2026-10-03", birthDate: "2026-09-20", arrivalPlaceId: 90 });
+        expect(isOrphanArrival(baby, BC)).toBe(true);
+        // (into Quarantine)
+        expect(isOrphanArrival({ ...baby, arrivalPlaceId: 5 }, BC)).toBe(false);
+        // (a yearling)
+        expect(isOrphanArrival({ ...baby, birthDate: "2025-10-01" }, BC)).toBe(false);
+        // (age unknown, or no arrival place)
+        expect(isOrphanArrival({ ...baby, birthDate: null }, BC)).toBe(false);
+        expect(isOrphanArrival({ ...baby, arrivalPlaceId: null }, BC)).toBe(false);
+    });
+
+    test("under 1: by birth date, else birth season", () => {
+        expect(underOneOn({ birthDate: "2025-10-04" }, "2026-10-03")).toBe(true);
+        expect(underOneOn({ birthDate: "2025-10-03" }, "2026-10-03")).toBe(false);
+        expect(underOneOn({ year: 2025 }, "2026-09-30")).toBe(true);
+        expect(underOneOn({ year: 2025 }, "2026-10-01")).toBe(false);
+    });
+
+    test("Baby Care's places: the unit and its areas", () => {
+        const rows = [
+            { id: 9, name: "Baby Care", type: "care_unit", parent_id: null },
+            { id: 10, name: "Dreamland", type: "area", parent_id: 9 },
+            { id: 11, name: "Quarantine", type: "care_unit", parent_id: null },
+        ];
+        expect(babyCarePlaces(rows)).toEqual([9, 10]);
+        expect(babyCarePlaces([])).toEqual([]);
     });
 });

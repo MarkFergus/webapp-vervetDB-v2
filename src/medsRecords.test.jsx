@@ -139,7 +139,7 @@ describe("Vet Visits", () => {
         await waitFor(() => expect(screen.queryByRole("heading", { name: /^Edit/ })).toBeNull());
     });
 
-    test("an archived monkey's visit: their name and status (admins), else Archived Monkey", async () => {
+    test("an archived monkey's visit: their name and status (staff: archive-staff.sql), else Archived Monkey", async () => {
         loadVetVisits.mockResolvedValue([
             { ...VISIT, id: 1, monkeyId: 50, monkey: { name: "Rerun", status: "missing" } },
             { ...VISIT, id: 2, monkeyId: 51, monkey: null },
@@ -147,7 +147,10 @@ describe("Vet Visits", () => {
         show("vet-visits");
         const rows = within(await screen.findByRole("list", { name: `Vet visits in ${THIS_YEAR}` })).getAllByRole("listitem");
         expect(rows[0]).toHaveTextContent("RerunMissing");
+        // (their name: their Full Profile, looking only)
+        expect(within(rows[0]).getByRole("link", { name: "Rerun" })).toHaveAttribute("href", "#archived/rerun-50");
         expect(rows[1]).toHaveTextContent("Archived Monkey");
+        expect(within(rows[1]).queryByRole("link")).toBeNull();
     });
 
     test("someone else's: no Delete (not an admin)", async () => {

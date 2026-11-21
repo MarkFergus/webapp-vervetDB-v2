@@ -11,6 +11,10 @@ export const HEADING = "#FFB86C";
 // The sheets' names (Excel allows 31 characters)
 const SHEET_NAMES = { arrivals: "Arrivals", released: "Released", deceased: "Deceased", gone: "Escaped or Missing" };
 
+// Each monkey's row: a fixed height showing 2 lines (longer text is cut off;
+// the full text is in the cell)
+export const ROW_HEIGHT = 30;
+
 // One list → the sheet's rows (exported for the tests)
 export function sheetRows(list, year, updated) {
     const span = list.columns.length;
@@ -25,8 +29,9 @@ export function sheetRows(list, year, updated) {
                   list.columns.map((c) => ({
                       value: row[c.key] ?? "",
                       alignVertical: "top",
+                      wrap: true,
+                      height: ROW_HEIGHT,
                       ...(c.key === "name" ? { fontWeight: "bold" } : {}),
-                      ...(c.key === "notes" ? { wrap: true } : {}),
                   }))
               )
             : [across({ value: list.none, fontStyle: "italic" })]),

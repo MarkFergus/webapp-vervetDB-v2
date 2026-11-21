@@ -111,7 +111,7 @@ describe("Latest News", () => {
         expect(screen.queryByText(/sign in to see/i)).toBeNull();
     });
 
-    test("a status change for a monkey who's left: admins open their Full Profile in the Archive; editors just see the name", async () => {
+    test("a status change for a monkey who's left: admins open their Full Profile in the Archive; other staff, looking only", async () => {
         const news = [{ happened_on: dayText(0), kind: "status", monkey_id: 9, name: "Bella", place: "Goliath", details: "Status changed from Sanctuary to Deceased" }];
         fakeSupabase({ signedIn: true, role: "admin", rpc: { latest_news: news } });
         const { unmount } = render(
@@ -128,9 +128,7 @@ describe("Latest News", () => {
                 <LatestNewsPage monkeys={MONKEYS} onOpenMonkey={() => {}} />
             </AuthProvider>
         );
-        expect(await screen.findByText("Status changed from Sanctuary to Deceased")).toBeInTheDocument();
-        expect(screen.queryByRole("link", { name: "Bella" })).toBeNull();
-        expect(screen.getByText("Bella")).toHaveClass("LatestNews-name");
+        expect(await screen.findByRole("link", { name: "Bella" })).toHaveAttribute("href", "#archived/bella-9");
     });
 
     test("nothing in the period", async () => {

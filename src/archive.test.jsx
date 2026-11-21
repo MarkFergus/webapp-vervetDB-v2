@@ -7,15 +7,17 @@ import Modal from "./Modal";
 import AdminPage from "./AdminPage";
 import StatusUpdate from "./StatusUpdate";
 import { RecordList, otherRows, useRecords } from "./MonkeyRecords";
-import { loadArchive, loadRecords, saveStatus } from "./monkeyData";
+import { loadArchive, loadArchivedMonkey, loadRecords, saveStatus } from "./monkeyData";
 import { supabase } from "./supabase";
 import { DEFAULT_FEEDING } from "./feeding";
 import { PLACEHOLDER_PHOTO } from "./monkeyFormChecks";
-import { archiveIdFromRoute, archivePageHash, removeWarning, restoreWarning } from "./monkeyStatus";
+import { archiveIdFromRoute, archivePageHash, archivedIdFromRoute, archivedProfileHash, removeWarning, restoreWarning } from "./monkeyStatus";
+import ArchivedProfile from "./ArchivedProfile";
 
 vi.mock("./monkeyData", async (importOriginal) => ({
     ...(await importOriginal()),
     loadArchive: vi.fn(),
+    loadArchivedMonkey: vi.fn(),
     loadRecords: vi.fn(),
     saveStatus: vi.fn(),
     // (the pop-up's Injuries: none, without asking the database)
@@ -53,6 +55,10 @@ describe("the address of an archived monkey's page", () => {
         expect(archiveIdFromRoute("admin/archive/poppy-12")).toBe(12);
         expect(archiveIdFromRoute("admin/archive")).toBe(null);
         expect(archiveIdFromRoute("admin/staff")).toBe(null);
+        // (staff, looking only)
+        expect(archivedProfileHash(POPPY)).toBe("#archived/poppy-12");
+        expect(archivedIdFromRoute("archived/poppy-12")).toBe(12);
+        expect(archivedIdFromRoute("admin/archive/poppy-12")).toBe(null);
     });
 
     test("the warnings' words", () => {
@@ -441,5 +447,32 @@ describe("its conditions (Monitoring), in Medical", () => {
             ["2026-10-19", "condition", "Looking thin", "Condition by Sam"],
         ]);
         expect(otherRows("rehabilitation", { injuries: { current: [], healed: [] }, monkey: MONKEY, conditions })).toEqual([]);
+    });
+});
+
+describe("an archived monkey's Full Profile for staff (looking only)", () => {
+    const EDITOR = { canSee: true, canAdd: true, userId: "u-2", isAdmin: false };
+
+    test("their status and details, back where they came from; nothing to change", async () => {
+        loadArchivedMonkey.mockResolvedValue(POPPY);
+        loadRecords.mockResolvedValue([
+            { id: 7, section: "rehabilitation", date: "2026-10-20", category: "status", details: "Status changed", loggedBy: "a", loggedByName: "M" },
+        ]);
+        render(<ArchivedProfile id={12} staff={EDITOR} />);
+        expect(await screen.findByRole("heading", { level: 1, name: "Poppy" })).toBeInTheDocument();
+        expect(loadArchivedMonkey).toHaveBeenCalledWith(12);
+        expect(screen.getByRole("note")).toHaveTextContent("Deceased · 20th Oct 2026");
+        expect(screen.getByRole("link", { name: /Back/ })).toBeInTheDocument();
+        // (their records, to read)
+        expect(await screen.findByText("Status changed")).toBeInTheDocument();
+        expect(screen.queryByTitle("Edit")).toBeNull();
+        expect(screen.queryByTitle("Status Update")).toBeNull();
+        expect(screen.queryByRole("button", { name: /New Record|Add/ })).toBeNull();
+    });
+
+    test("not found (or not archived): said", async () => {
+        loadArchivedMonkey.mockResolvedValue(null);
+        render(<ArchivedProfile id={99} staff={EDITOR} />);
+        expect(await screen.findByText(/couldn't be found/)).toBeInTheDocument();
     });
 });

@@ -117,9 +117,17 @@ export function inPairs(rows) {
 }
 
 // "← Enclosures" / "← H&B": back up a level
-export function BackLink({ href, label }) {
+// (onClick: in place of following the link, e.g. back where they came from)
+export function BackLink({ href, label, onClick }) {
     return (
-        <a href={href} className="Enclosures-back">
+        <a
+            href={href}
+            className="Enclosures-back"
+            onClick={onClick && ((event) => {
+                event.preventDefault();
+                onClick();
+            })}
+        >
             <IconArrowLeft size={16} aria-hidden="true" />
             {label}
         </a>

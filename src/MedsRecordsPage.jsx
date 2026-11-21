@@ -34,7 +34,7 @@ import { dayText } from "./babyRecords";
 import MonkeyFind from "./MonkeyFind";
 import { summaryDate } from "./feeding";
 import { BabyPhoto } from "./PagePicker";
-import { STATUS_WORDS } from "./monkeyStatus";
+import { STATUS_WORDS, archivedProfileHash } from "./monkeyStatus";
 import ConfirmBubble from "./ConfirmBubble";
 import "./IntegrationRecordsPage.css";
 import "./IntegrationReports.css"; // (Edit and Delete: Injuries' icons)
@@ -271,15 +271,23 @@ function DeleteButton({ what, onDelete }) {
 // (tapped: their pop-up), name and where they live, the date on the right;
 // then what and where in bold, the details (2 lines at most, then "…"),
 // and who added it
-// (archived: { name, status } from the record, admins only; none for
-// others: "Archived Monkey")
+// (archived: { id, name, status } from the record, staff (archive-staff.sql;
+// before it, admins only); none: "Archived Monkey". Their name links to
+// their Full Profile)
 function Row({ monkey, archived, name, date, what, details, by, canChange, onEdit, onDelete, deleteWhat }) {
     return (
         <li className="Meds-row">
             <div className="Meds-who">
                 {monkey ? <BabyPhoto monkey={monkey} /> : <span className="RecordsPage-photo" />}
                 <span className="RecordsPage-baby">
-                    <span className={`RecordsPage-name${monkey || archived ? "" : " Meds-gone"}`}>{name}</span>
+                    {/* (archived: their Full Profile, looking only) */}
+                    {archived ? (
+                        <a className="RecordsPage-name Meds-archivedLink" href={archivedProfileHash({ ...archived, name })}>
+                            {name}
+                        </a>
+                    ) : (
+                        <span className={`RecordsPage-name${monkey ? "" : " Meds-gone"}`}>{name}</span>
+                    )}
                     {/* (short, on one line: "H&B Troop", "Goliath C") */}
                     {monkey ? (
                         <span className="RecordsPage-place">{shortPlace(monkey)}</span>
@@ -317,10 +325,11 @@ function Row({ monkey, archived, name, date, what, details, by, canChange, onEdi
 // Where they live, short: their introcage, else "Goliath Troop"
 const shortPlace = (monkey) => monkey.introcage ?? (monkey.troop ? `${monkey.troop} Troop` : "");
 const monkeyOf = (monkeys, id) => monkeys.find((m) => m.id === id) ?? null;
-// (an archived monkey: their name from the record, admins; else "Archived
+// (an archived monkey: their name from the record, staff; else "Archived
 // Monkey")
 const nameOf = (monkeys, entry) => monkeyOf(monkeys, entry.monkeyId)?.name ?? entry.monkey?.name ?? "Archived Monkey";
-const archivedOf = (monkeys, entry) => (monkeyOf(monkeys, entry.monkeyId) ? null : entry.monkey);
+const archivedOf = (monkeys, entry) =>
+    monkeyOf(monkeys, entry.monkeyId) || !entry.monkey ? null : { ...entry.monkey, id: entry.monkeyId };
 const mayChange = (staff, entry) => Boolean(staff && (staff.isAdmin || entry.loggedBy === staff.userId));
 
 // ---- Vet Visits ----

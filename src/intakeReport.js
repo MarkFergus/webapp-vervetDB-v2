@@ -14,7 +14,7 @@ import { ageFromBirthDate, ageInYears } from "./ages";
 import { fullName } from "./places";
 import { SPECIES } from "./species";
 import { STATUS_WORDS } from "./monkeyStatus";
-import { ARRIVAL_CONDITIONS, ARRIVAL_REASONS } from "./arrival";
+import { ARRIVAL_CONDITIONS, ARRIVAL_REASONS, NOT_APPLICABLE, isBornHere } from "./arrival";
 
 // Each list's columns: key, label, and width (a share of the page; in Excel
 // about that many characters)
@@ -151,7 +151,7 @@ export function intakeReport(monkeys, year, notes = {}) {
                 ...common(m, m.arrivalDate),
                 age: ageOn(m, m.arrivalDate),
                 reason: ARRIVAL_REASONS[m.arrivalReason] ?? "",
-                condition: ARRIVAL_CONDITIONS[m.arrivalCondition] ?? "",
+                condition: isBornHere(m.arrivalReason) ? NOT_APPLICABLE : (ARRIVAL_CONDITIONS[m.arrivalCondition] ?? ""),
                 notes: notes[m.id]?.trim() ?? "",
                 status: STATUS_WORDS[m.status] ?? "",
             })),

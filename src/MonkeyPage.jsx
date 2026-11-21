@@ -53,7 +53,7 @@ import BenchTreeIcon from "./BenchTreeIcon";
 import { SPECIES } from "./species";
 import { summaryDate } from "./feeding";
 import { STATUS_WORDS, isArchived } from "./monkeyStatus";
-import { ARRIVAL_CONDITIONS, ARRIVAL_REASONS } from "./arrival";
+import { ARRIVAL_CONDITIONS, ARRIVAL_REASONS, NOT_APPLICABLE, isBornHere } from "./arrival";
 import StatusUpdate from "./StatusUpdate";
 import useMonitoring from "./useMonitoring";
 import { LastSeen, useMissing } from "./MarkSeen";
@@ -160,7 +160,7 @@ function Tabs({ tab, onTab, counts = {} }) {
 // onEdit(monkey): editors only (the Edit button)
 // onOpenCard(monkey): View Card, its pop-up
 // An archived monkey (the Monkey Archive, admins: AdminPage.jsx): back to
-// the archive (back: { href, label }), a banner with its status, and
+// the archive (back: { href, label, onClick? }), a banner with its status, and
 // Status Update (onStatusUpdate(monkey, { status, date, details }), async;
 // statusChoices: the statuses it can change to)
 function MonkeyPage({ monkey, staff, onEdit, onOpenCard, inert, back, onStatusUpdate, statusChoices, places = [], timelineHref = null, onChipChanged, recordsVersion = 0 }) {
@@ -172,7 +172,7 @@ function MonkeyPage({ monkey, staff, onEdit, onOpenCard, inert, back, onStatusUp
     if (!monkey) {
         return (
             <div className="Enclosures MonkeyPage" inert={inert}>
-                <BackLink href={back?.href ?? "#"} label={back?.label ?? "Monkeys"} />
+                <BackLink href={back?.href ?? "#"} label={back?.label ?? "Monkeys"} onClick={back?.onClick} />
                 <p className="Enclosures-missing">That monkey couldn't be found. It may have been renamed, or is no longer in the current records.</p>
             </div>
         );
@@ -416,17 +416,27 @@ function MonkeyRecord({ monkey, staff, onEdit, onOpenCard, inert, back, onStatus
         },
     ]);
     // Arrival: its date and reason (new arrivals, once the database has
-    // them: arrival-details.sql), where they were first taken (kept when
-    // they were added: arrival-place.sql); Area of Origin not recorded yet
+    // them: arrival-details.sql); Area of Origin not recorded yet. (Where
+    // they were first taken, arrival-place.sql, is kept but not shown here:
+    // the Timeline and Statistics use it)
+    // (born here: arrived on their birth date; the rest Not Applicable)
+    const bornHere = isBornHere(monkey.arrivalReason);
+    const notApplicable = <span className="Enclosures-unset">{NOT_APPLICABLE}</span>;
+    const arrivedOn = monkey.arrivalDate || (bornHere ? monkey.birthDate : null);
     const detailRows = inPairs([
-        { icon: IconCalendar, label: "Arrival Date", value: monkey.arrivalDate ? dayText(monkey.arrivalDate) : null },
+        { icon: IconCalendar, label: "Arrival Date", value: arrivedOn ? dayText(arrivedOn) : null },
         { icon: IconPlaneArrival, label: "Arrival Reason", value: ARRIVAL_REASONS[monkey.arrivalReason] ?? null },
         // (once the database has it: arrival-condition.sql)
         ...(monkey.arrivalCondition !== undefined
-            ? [{ icon: IconHeartbeat, label: "Condition Received", value: ARRIVAL_CONDITIONS[monkey.arrivalCondition] ?? null }]
+            ? [
+                  {
+                      icon: IconHeartbeat,
+                      label: "Condition Received",
+                      value: bornHere ? notApplicable : (ARRIVAL_CONDITIONS[monkey.arrivalCondition] ?? null),
+                  },
+              ]
             : []),
-        { icon: IconMapPin, label: "Arrival Place", value: monkey.arrivalPlace ? <PlaceName name={monkey.arrivalPlace} /> : null },
-        { icon: IconWorldPin, label: "Area of Origin", value: null },
+        { icon: IconWorldPin, label: "Area of Origin", value: bornHere ? notApplicable : null },
         // (once the database has it: the whole width, after the rest)
         ...(namedBy.available ? [{ icon: IconSignature, label: "Named By", value: namedBy.info || null, wide: true }] : []),
     ]);
@@ -496,7 +506,7 @@ function MonkeyRecord({ monkey, staff, onEdit, onOpenCard, inert, back, onStatus
         <div className="Enclosures MonkeyPage" inert={inert}>
             <article className="Enclosures-record">
                 <div className="Enclosures-topRow">
-                    <BackLink href={back?.href ?? "#"} label={back?.label ?? "Monkeys"} />
+                    <BackLink href={back?.href ?? "#"} label={back?.label ?? "Monkeys"} onClick={back?.onClick} />
                 </div>
                 <div className="Enclosures-heading">
                     <div className="Enclosures-titleRow">
@@ -590,7 +600,7 @@ function MonkeyRecord({ monkey, staff, onEdit, onOpenCard, inert, back, onStatus
                             <div className="MonkeyPage-arrivalText">
                                 <h3 className="Enclosures-subhead">Arrival Info</h3>
                                 <p className={arrival.info ? "MonkeyPage-text" : "Enclosures-none"}>
-                                    {arrival.info || "No arrival info yet."}
+                                    {arrival.info || (bornHere ? "No birth info yet." : "No arrival info yet.")}
                                 </p>
                             </div>
                         )}

@@ -18,7 +18,7 @@ import {
     speciesAvailable,
     troopHome,
 } from "./monkeyData";
-import { ARRIVAL_CONDITIONS, ARRIVAL_REASONS } from "./arrival";
+import { ARRIVAL_CONDITIONS, ARRIVAL_REASONS, isBornHere } from "./arrival";
 import { SPECIES } from "./species";
 import { seasonOf } from "./ages";
 import useArrivalInfo from "./useArrivalInfo";
@@ -187,6 +187,22 @@ function MonkeyForm({
     });
 
     const set = (field) => (event) => setForm({ ...form, [field]: event.target.value });
+    // Born here: their Arrival Date is their Birth Date, each filling in the
+    // other (Condition Received doesn't fit them, so it's left out)
+    const bornHere = isBornHere(form.arrivalReason);
+    const linkDates = form.arrivalDate !== undefined && form.birthDate !== undefined;
+    const withBirthDate = (next, date) => ({ ...next, birthDate: date, year: date ? String(seasonOf(date)) : next.year });
+    function chooseArrivalReason(event) {
+        const next = { ...form, arrivalReason: event.target.value };
+        if (!linkDates || !isBornHere(next.arrivalReason)) return setForm(next);
+        // (whichever date is there already fills in the other)
+        if (form.birthDate) setForm({ ...next, arrivalDate: form.birthDate });
+        else setForm(withBirthDate(next, form.arrivalDate));
+    }
+    function chooseArrivalDate(event) {
+        const date = event.target.value;
+        setForm(bornHere && linkDates ? withBirthDate({ ...form, arrivalDate: date }, date) : { ...form, arrivalDate: date });
+    }
     // A troop monkey moved into an introcage here (its new home): fed by
     // Sickbay to start with, as a move like this is usually for its health
     // (Sickbay can time its meals for food monitoring, or give special
@@ -514,14 +530,14 @@ function MonkeyForm({
                             them): needed for a new arrival; in Edit, any monkey,
                             and either can be left blank */}
                         {form.arrivalDate !== undefined && (
-                            <div className={`MonkeyForm-row is-pair is-lined${form.arrivalCondition !== undefined ? " is-trio" : ""}`}>
+                            <div className={`MonkeyForm-row is-pair is-lined${form.arrivalCondition !== undefined && !bornHere ? " is-trio" : ""}`}>
                                 <label className="MonkeyForm-field">
                                     <span>Arrival Date {form.arrivalRequired && <em>(required)</em>}</span>
                                     <input
                                         type="date"
                                         value={form.arrivalDate}
                                         max={todayText()}
-                                        onChange={set("arrivalDate")}
+                                        onChange={chooseArrivalDate}
                                         aria-invalid={Boolean(errors.arrivalDate)}
                                         aria-describedby={describedBy("arrivalDate")}
                                     />
@@ -531,7 +547,7 @@ function MonkeyForm({
                                     <span>Arrival Reason {form.arrivalRequired && <em>(required)</em>}</span>
                                     <select
                                         value={form.arrivalReason}
-                                        onChange={set("arrivalReason")}
+                                        onChange={chooseArrivalReason}
                                         aria-invalid={Boolean(errors.arrivalReason)}
                                         aria-describedby={describedBy("arrivalReason")}
                                     >
@@ -544,8 +560,9 @@ function MonkeyForm({
                                     </select>
                                     {errorFor("arrivalReason")}
                                 </label>
-                                {/* (once the database has it: optional) */}
-                                {form.arrivalCondition !== undefined && (
+                                {/* (once the database has it: optional; not for
+                                    monkeys born here) */}
+                                {form.arrivalCondition !== undefined && !bornHere && (
                                     <label className="MonkeyForm-field">
                                         <span>Condition Received</span>
                                         <select value={form.arrivalCondition} onChange={set("arrivalCondition")}>
@@ -624,10 +641,10 @@ function MonkeyForm({
                                         max={todayText()}
                                         onChange={(e) => {
                                             const date = e.target.value;
+                                            // (born here: their arrival date too)
                                             setForm({
-                                                ...form,
-                                                birthDate: date,
-                                                year: date ? String(seasonOf(date)) : form.year,
+                                                ...withBirthDate(form, date),
+                                                ...(bornHere && linkDates && { arrivalDate: date }),
                                             });
                                         }}
                                         aria-invalid={Boolean(errors.birthDate)}

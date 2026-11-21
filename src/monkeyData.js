@@ -565,16 +565,17 @@ async function saveOldRelease(id, { date, details }) {
 // Editors.
 export const saveRelease = (id, { date, details = "" }) => saveStatus(id, { status: "released", date, details });
 
-// The Monkey Archive (admins): every monkey no longer at the sanctuary,
+// The Monkey Archive (admins): every monkey no longer at the sanctuary (or
+// just one: only, their id),
 // each with its status changes (its Status records, newest first: { id,
 // date, details, by }). Throws if the database hasn't got it yet
 // (monkey-archive.sql: error.code "42703"), or this isn't an admin.
-export async function loadArchive() {
-    const { data, error } = await supabase
+export async function loadArchive(only = null) {
+    const query = supabase
         .from("monkeys")
         .select(`${monkeyColumns}, status_on, status_details, released_on, release_details`)
-        .neq("status", "sanctuary")
-        .order("id");
+        .neq("status", "sanctuary");
+    const { data, error } = await (only === null ? query : query.eq("id", only)).order("id");
     if (error) throw error;
     const ids = data.map((row) => row.id);
     const changes = ids.length
@@ -593,6 +594,13 @@ export async function loadArchive() {
             .filter((c) => c.monkey_id === row.id)
             .map((c) => ({ id: c.id, date: c.record_date, details: c.details, by: c.logged_by_name })),
     }));
+}
+
+// One archived monkey (staff, looking only: archive-staff.sql), as the
+// archive has them, or null (not archived, or not found)
+export async function loadArchivedMonkey(id) {
+    const [monkey] = await loadArchive(id);
+    return monkey ?? null;
 }
 
 // Monkey Intake (admins): every monkey that arrived in a year, or was

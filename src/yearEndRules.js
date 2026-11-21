@@ -1,7 +1,9 @@
 // The Year End Presentation's workings (YearEndPresentation.jsx): a year's
 // records (yearEndData.js) → its slides, in order. Calendar year, Jan–Dec.
 //   Arrivals         everyone who came in from outside (not Born Here)
-//   Baby Arrivals    orphans only
+//   Baby Arrivals    orphans: arrived under 1 year old, into Baby Care (or
+//                    one of its areas; before the 2026–27 season, age
+//                    alone). Not by Arrival Reason
 //   Troop Babies     born at the sanctuary (Born Here)
 //   Integrations     started in the year (not cancelled): Foster-Mum, and
 //                    Adult (with Group)
@@ -10,6 +12,7 @@
 // The light-hearted lines are the app's own (DEFAULT_LINES) until an admin
 // changes them (saved for that year).
 import { ARRIVAL_REASONS } from "./arrival";
+import { ageInYears } from "./ages";
 import { VET_REASONS, vetName } from "./medsRules";
 import { fullName } from "./places";
 
@@ -179,12 +182,36 @@ export function titleMonkeys(facts, year, chosen) {
     return titleChoices(facts, year).slice(0, MAX_TITLE_PHOTOS);
 }
 
+// Under 1 year old on a day ("2026-10-03"): by their birth date, else their
+// birth year (season); unknown age: no
+export function underOneOn(monkey, dateText) {
+    if (!dateText) return false;
+    const [y, mo, d] = dateText.split("-").map(Number);
+    if (monkey.birthDate) {
+        const [by, bm, bd] = monkey.birthDate.split("-").map(Number);
+        const months = (y - by) * 12 + (mo - bm) - (d < bd ? 1 : 0);
+        return months < 12;
+    }
+    return ageInYears(monkey.year, new Date(y, mo - 1, d)) === 0;
+}
+
+// Arrival places are saved by the app from the 2026–27 baby season (before
+// then they were filled in afterwards, from where each monkey lived)
+export const ARRIVAL_PLACES_FROM = "2026-10-01";
+
+// An orphan arrival (Baby Arrivals): under 1 year old when they arrived, and
+// (from the 2026–27 season) taken to Baby Care (babyCarePlaces: Baby Care's
+// id and its areas'). Earlier: their age alone
+export const isOrphanArrival = (monkey, babyCarePlaces = []) =>
+    underOneOn(monkey, monkey.arrivalDate) &&
+    (monkey.arrivalDate < ARRIVAL_PLACES_FROM || babyCarePlaces.includes(monkey.arrivalPlaceId));
+
 // The year's monkeys, by what happened to them
 export function yearGroups(facts, year) {
     const { monkeys, integrations = [] } = facts;
     const byId = new Map(monkeys.map((m) => [m.id, m]));
     const arrivals = monkeys.filter((m) => inYear(m.arrivalDate, year) && m.arrivalReason !== "born_here").sort(byDate((m) => m.arrivalDate));
-    const orphans = arrivals.filter((m) => m.arrivalReason === "orphaned");
+    const orphans = arrivals.filter((m) => isOrphanArrival(m, facts.babyCarePlaces));
     const troopBabies = troopBabiesIn(monkeys, year);
     const released = monkeys.filter((m) => m.status === "released" && inYear(m.statusOn, year)).sort(byDate((m) => m.statusOn));
     const kept = integrations.filter((i) => i.status !== "cancelled" && byId.has(i.monkeyId));

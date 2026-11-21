@@ -10,7 +10,7 @@ import {
     IconX,
 } from "@tabler/icons-react";
 import { BUILT_IN_DATA, loadCurrentInjuries, loadMonitoringFor, saveRelease, saveStatus, saveWhereabouts, troopHome } from "./monkeyData";
-import { ARCHIVE_ROUTE, archivePageHash, isArchived } from "./monkeyStatus";
+import { ARCHIVE_ROUTE, archivePageHash, archivedIdFromRoute, isArchived } from "./monkeyStatus";
 import { OpenMonkeyContext } from "./openMonkey";
 import { monitoringNotes } from "./monitoringNotes";
 import MonkeyCard from "./MonkeyCard";
@@ -46,6 +46,7 @@ import UpdatesPage from "./UpdatesPage";
 const StatisticsPage = lazy(() => import("./StatisticsPage"));
 const MonkeyTimeline = lazy(() => import("./MonkeyTimeline"));
 const AdminPage = lazy(() => import("./AdminPage"));
+const ArchivedProfile = lazy(() => import("./ArchivedProfile"));
 const RecordsPage = lazy(() => import("./RecordsPage"));
 const StaffDashboard = lazy(() => import("./StaffDashboard"));
 import { isRecordsRoute } from "./babyRecords";
@@ -396,8 +397,18 @@ function ShowPage({
         if (!pageLocked || !ready) return;
         window.location.replace(pageMonkey ? monkeyHash(pageMonkey) : "#");
     }, [pageLocked, ready, pageMonkey]);
+    // An archived monkey's Full Profile, looking only (#archived/<name>-<id>):
+    // staff only (any role); admins go to their page in the Monkey Archive
+    const archivedId = archivedIdFromRoute(route);
+    const onArchived = archivedId !== null;
+    const archivedLocked = onArchived && (!role || isAdmin);
+    useEffect(() => {
+        if (!archivedLocked || !ready) return;
+        window.location.replace(isAdmin ? `#${ARCHIVE_ROUTE}/${route.slice("archived/".length)}` : "#");
+    }, [archivedLocked, ready, isAdmin, route]);
     // Another page than the monkey list (going home goes back to it)
-    const offList = onEnclosures || onGame || onUpdates || onMonkeyPage || onStats || onNews || onAdmin || onRecords || onDashboard;
+    const offList =
+        onEnclosures || onGame || onUpdates || onMonkeyPage || onStats || onNews || onAdmin || onRecords || onDashboard || onArchived;
     // The game starts at the top
     useEffect(() => {
         if (onGame || onUpdates || onStats || onNews || onDashboard) window.scrollTo?.(0, 0);
@@ -1097,6 +1108,13 @@ function ShowPage({
                             archiveVersion={archiveVersion}
                             onChipChanged={handleChipChanged}
                         />
+                    </Suspense>
+                )
+            ) : onArchived ? (
+                // (nothing while checking who's signed in, or leaving)
+                archivedLocked ? null : (
+                    <Suspense fallback={<p className="ShowPage-loading">Loading…</p>}>
+                        <ArchivedProfile id={archivedId} staff={staff} inert={isAnyModalOpen} places={recordPlaces} />
                     </Suspense>
                 )
             ) : onMonkeyPage ? (

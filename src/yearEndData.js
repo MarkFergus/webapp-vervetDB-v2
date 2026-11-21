@@ -5,6 +5,7 @@
 // slide or number just doesn't show.
 import { supabase } from "./supabase";
 import { isPlaceholderPhoto } from "./photoPaths";
+import { BABY_CARE } from "./stats";
 
 const span = (year) => [`${year}-01-01`, `${year}-12-31`];
 
@@ -52,6 +53,7 @@ const toMonkey = (row) => ({
     birthDate: row.birth_date ?? null,
     arrivalDate: row.arrival_date ?? null,
     arrivalReason: row.arrival_reason ?? null,
+    arrivalPlaceId: row.arrival_place_id ?? null,
     status: row.status ?? null,
     statusOn: row.status_on ?? row.released_on ?? null,
     statusDetails: row.status_details ?? row.release_details ?? null,
@@ -60,21 +62,26 @@ const toMonkey = (row) => ({
     photo: realPhoto(row.photos),
 });
 
+// Baby Care and its areas' ids (where orphans are taken when they arrive)
+export function babyCarePlaces(enclosures) {
+    const unit = enclosures.find((e) => e.type === "care_unit" && e.name === BABY_CARE);
+    return unit ? [unit.id, ...enclosures.filter((e) => e.parent_id === unit.id).map((e) => e.id)] : [];
+}
+
 // Everything for a year (admins: archived monkeys too):
-//   { monkeys, namedBy: { monkeyId: name }, integrations, vetVisits,
+//   { monkeys, babyCarePlaces: [id], namedBy: { monkeyId: name }, integrations, vetVisits,
 //     vasectomies, milk, weights, counts: { deworming, microchips,
 //     sessions, sightings, maintenance, weeklyReports, photos } }
 export async function loadYearEnd(year) {
     const [from, to] = span(year);
-    const monkeyRows = await rows(
-        supabase
-            .from("monkeys")
-            .select(
-                "id, name, sex, birth_year, birth_date, arrival_date, arrival_reason, status, status_on, status_details, released_on, release_details, photos, troops(name)"
-            )
-            .order("id"),
-        "monkeys"
-    );
+    const columns = "id, name, sex, birth_year, birth_date, arrival_date, arrival_reason, status, status_on, status_details, released_on, release_details, photos, troops(name)";
+    // (where they arrived: arrival-place.sql, for Baby Arrivals; without it, none)
+    const [monkeyRows, enclosureRows] = await Promise.all([
+        rows(supabase.from("monkeys").select(`${columns}, arrival_place_id`).order("id"), "monkeys").then(
+            (found) => found ?? rows(supabase.from("monkeys").select(columns).order("id"), "monkeys")
+        ),
+        rows(supabase.from("enclosures").select("id, name, type, parent_id"), "enclosures"),
+    ]);
     if (!monkeyRows) throw new Error("Couldn't read the monkeys just now. Please check your connection and try again.");
     const monkeys = monkeyRows.map(toMonkey);
     const arrived = monkeys.filter((m) => m.arrivalDate >= from && m.arrivalDate <= to).map((m) => m.id);
@@ -139,6 +146,7 @@ export async function loadYearEnd(year) {
     for (const row of namedRows ?? []) if (row.name?.trim()) namedBy[row.monkey_id] = row.name.trim();
     return {
         monkeys,
+        babyCarePlaces: babyCarePlaces(enclosureRows ?? []),
         namedBy,
         integrations: (integrations ?? []).map((r) => ({
             id: r.id,

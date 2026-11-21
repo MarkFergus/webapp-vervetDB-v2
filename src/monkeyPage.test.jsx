@@ -541,12 +541,10 @@ test("Birth Date unknown: Not recorded, then Birth Year", () => {
     expect(screen.getByText("Birth Year").closest("div")).toHaveTextContent("2016");
 });
 
-test("Arrival Place: where they were first taken, beside Area of Origin", () => {
-    const { unmount } = render(<MonkeyPage monkey={{ ...aroha, arrivalDate: "2026-10-20", arrivalReason: "orphaned", arrivalPlace: "Dreamland" }} staff={null} />);
-    expect(screen.getByText("Arrival Place").closest("div")).toHaveTextContent("Dreamland");
-    unmount();
-    render(<MonkeyPage monkey={aroha} staff={null} />);
-    expect(screen.getByText("Arrival Place").closest("div")).toHaveTextContent("Not recorded");
+test("Arrival Place: kept, but not on the Full Profile (the Timeline and Statistics use it)", () => {
+    render(<MonkeyPage monkey={{ ...aroha, arrivalDate: "2026-10-20", arrivalReason: "orphaned", arrivalPlace: "Dreamland" }} staff={null} />);
+    expect(screen.queryByText("Arrival Place")).toBeNull();
+    expect(screen.getByText("Area of Origin")).toBeInTheDocument();
 });
 
 test("View Card opens the monkey's pop-up, and the address stays on its page", async () => {
