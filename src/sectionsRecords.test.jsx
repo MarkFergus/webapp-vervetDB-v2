@@ -41,6 +41,13 @@ const injury = (id, monkeyId, extra = {}) => ({
 const open = (staff) =>
     render(<RecordsPage route="records/sections/injuries" monkeys={MONKEYS} enclosures={ENCLOSURES} canEnter={staff.canAdd} staff={staff} />);
 
+// (the injuries are from Oct 2026: within the last 6 months of this day)
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 22, 9, 0));
+});
+afterEach(() => vi.useRealTimers());
+
 beforeEach(() => {
     vi.clearAllMocks();
     forgetLeftMonkeys();
@@ -153,13 +160,10 @@ test("Past: healed in the last 6 months, by monkey; Restore asks first, then it'
     const pip = await screen.findByRole("list", { name: "Pip's injuries" });
     expect(within(pip).getByText("Cut 4")).toBeInTheDocument();
     expect(within(pip).getByText(/Healed on 1st Oct 2026 by Jo/)).toBeInTheDocument();
+    // (every healed one loaded; the last 6 months shown)
     const [ids, since] = loadPastInjuries.mock.calls[0];
     expect(ids).toEqual([2, 1]);
-    const d = new Date();
-    const sixMonths = new Date(d.getFullYear(), d.getMonth() - 6, d.getDate());
-    expect(since).toBe(
-        `${sixMonths.getFullYear()}-${String(sixMonths.getMonth() + 1).padStart(2, "0")}-${String(sixMonths.getDate()).padStart(2, "0")}`
-    );
+    expect(since).toBe("1900-01-01");
     expect(screen.getByText("1 healed injury · 1 monkey · last 6 months")).toBeInTheDocument();
     // (no New Injury or Add Update here)
     expect(screen.queryByRole("button", { name: "New Injury" })).toBeNull();

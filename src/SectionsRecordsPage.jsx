@@ -5,6 +5,7 @@ import { hasTroop } from "./enclosures";
 import { monkeysIn } from "./stats";
 import { fullName, homeName, placeLabel } from "./places";
 import { useLeftMonkeys } from "./leftMonkeys";
+import ShowOlder, { useOlder } from "./ShowOlder";
 import MonkeyName, { leftWords } from "./MonkeyName";
 import { dayText } from "./babyRecords";
 import { BabyPhoto } from "./PagePicker";
@@ -43,13 +44,9 @@ function rememberAll(all) {
         // Not remembered this time
     }
 }
-const PAST_MONTHS = 6;
-
-// The day 6 months ago ("2026-04-30")
-function pastSince(now = new Date()) {
-    const d = new Date(now.getFullYear(), now.getMonth() - PAST_MONTHS, now.getDate());
-    return dayText(d);
-}
+// (Past: every healed injury is loaded, the last 6 months shown: Show Older
+// for more)
+const EVER = "1900-01-01";
 
 export function rememberedTroop() {
     try {
@@ -120,13 +117,16 @@ export default function SectionsRecordsPage({ monkeys = [], enclosures = [], sta
     const injuries = useInjuryList(
         shownMonkeys.map((m) => m.id),
         staff,
-        past ? pastSince() : null
+        past ? EVER : null
     );
+    const older = useOlder(today);
     const [adding, setAdding] = useState(false);
     const troopName = all ? "any troop" : troop ? `${fullName(troop.name)} Troop` : "this troop";
 
     // The troop's monkeys with current injuries, by name
-    const entries = Array.isArray(injuries.entries) ? injuries.entries : [];
+    const loadedEntries = Array.isArray(injuries.entries) ? injuries.entries : [];
+    const entries = past ? loadedEntries.filter((e) => older.within(e.healedOn)) : loadedEntries;
+    const hidden = loadedEntries.length - entries.length;
     const injured = shownMonkeys
         .map((monkey) => ({ monkey, list: entries.filter((e) => e.monkeyId === monkey.id) }))
         .filter((g) => g.list.length);
@@ -188,15 +188,18 @@ export default function SectionsRecordsPage({ monkeys = [], enclosures = [], sta
             ) : injuries.entries === "failed" ? (
                 <p className="RecordsPage-problem">Couldn't load the injuries. Please check your connection and try again.</p>
             ) : injured.length === 0 ? (
-                <p className="RecordsPage-none">
-                    {past ? `No injuries healed in the last ${PAST_MONTHS} months in ${troopName}.` : `No current injuries in ${troopName}.`}
-                </p>
+                <>
+                    <p className="RecordsPage-none">
+                        {past ? `No injuries healed in the last ${older.months} months in ${troopName}.` : `No current injuries in ${troopName}.`}
+                    </p>
+                    {past && hidden > 0 && <ShowOlder months={older.months} hidden={hidden} onOlder={older.older} />}
+                </>
             ) : (
                 <>
                     <p className="SectionsPage-count">
                         {entries.length} {past ? "healed" : "current"} {entries.length === 1 ? "injury" : "injuries"} ·{" "}
                         {injured.length} {injured.length === 1 ? "monkey" : "monkeys"}
-                        {past && ` · last ${PAST_MONTHS} months`}
+                        {past && ` · last ${older.months} months`}
                     </p>
                     <ul className="SectionsPage-monkeys" aria-label={past ? "Past injuries" : "Current injuries"}>
                         {injured.map(({ monkey, list }) => (
@@ -218,6 +221,7 @@ export default function SectionsRecordsPage({ monkeys = [], enclosures = [], sta
                             </li>
                         ))}
                     </ul>
+                    {past && <ShowOlder months={older.months} hidden={hidden} onOlder={older.older} />}
                 </>
             )}
         </div>

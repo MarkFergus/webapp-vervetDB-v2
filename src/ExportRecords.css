@@ -1,0 +1,75 @@
+/* Export Records (ExportRecords.jsx): the Summary's groups, one under another */
+
+/* (the Sheets heading matches the Summary's) */
+.Export-sheets.Weekly-include {
+    margin: 0;
+}
+
+.Export-sheets legend {
+    margin-bottom: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+
+.Export-download {
+    margin-top: 14px;
+}
+
+.Export-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 440px;
+    margin-top: 10px;
+}
+
+.Export-groupTitle {
+    margin: 0 0 6px;
+    padding-bottom: 4px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--text-strong);
+    border-bottom: 2px solid var(--line-strong, var(--text-2));
+}
+
+.Export-group dl {
+    margin: 0;
+}
+
+.Export-figure {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+    font-size: 14px;
+    border-bottom: 1px solid var(--line);
+}
+
+.Export-figure dt {
+    color: var(--text);
+}
+
+.Export-figure dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--text-strong);
+}
+
+.Export-figure.is-part dt {
+    padding-left: 14px;
+    color: var(--text-2);
+}
+
+.Export-figure.is-total {
+    border-bottom: none;
+}
+
+.Export-figure.is-total dt,
+.Export-figure.is-total dd {
+    font-weight: 700;
+    color: var(--text-strong);
+}

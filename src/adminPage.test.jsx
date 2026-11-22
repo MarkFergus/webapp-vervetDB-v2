@@ -54,10 +54,10 @@ describe("the dashboard's parts", () => {
         expect(screen.getByRole("heading", { level: 1, name: "Admin Dashboard" })).toBeInTheDocument();
         expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["App Management", "Records", "Reports"]);
         const links = screen.getAllByRole("link");
-        expect(links.map((a) => a.getAttribute("href"))).toEqual(["#admin/staff", "#admin/activity", "#admin/archive", "#admin/intake", "#admin/brief", "#admin/reports", "#admin/year-end"]);
+        expect(links.map((a) => a.getAttribute("href"))).toEqual(["#admin/staff", "#admin/activity", "#admin/archive", "#admin/intake", "#admin/export", "#admin/brief", "#admin/reports", "#admin/year-end"]);
         const titles = (name) => within(screen.getByRole("region", { name })).getAllByRole("link").map((a) => a.textContent);
         expect(titles("App Management")).toEqual([expect.stringContaining("Staff Access"), expect.stringContaining("Staff Activity")]);
-        expect(titles("Records")).toEqual([expect.stringContaining("Monkey Archive"), expect.stringContaining("Monkey Intake")]);
+        expect(titles("Records")).toEqual([expect.stringContaining("Monkey Archive"), expect.stringContaining("Monkey Intake"), expect.stringContaining("Export Records")]);
         expect(titles("Reports")).toEqual([
             expect.stringContaining("Morning Brief"),
             expect.stringContaining("Weekly Reports"),

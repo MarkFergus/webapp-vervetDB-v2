@@ -60,6 +60,7 @@ import {
     troopSessions,
     whatsappText,
 } from "./monitoringRules";
+import ShowOlder, { useOlder } from "./ShowOlder";
 import "./IntegrationReports.css"; // (the injury and condition forms)
 import "./IntegrationRecordsPage.css"; // (the troop picker)
 import "./ConfirmBubble.css";
@@ -1287,6 +1288,9 @@ export default function MonitoringRecordsPage({ monkeys = [], enclosures = [], s
         onTitle(title, title ? { label: "Monitoring", onClick: leave } : null);
     }, [title, onTitle, leave]);
     useEffect(() => () => onTitle(null), [onTitle]);
+    // (History: the last 6 months, Show Older for more, back to a year: the
+    // sessions loaded)
+    const older = useOlder();
 
     if (sessions === null) return <p className="RecordsPage-none">Loading…</p>;
     if (sessions === "failed") return <p className="RecordsPage-problem">{problem}</p>;
@@ -1344,7 +1348,7 @@ export default function MonitoringRecordsPage({ monkeys = [], enclosures = [], s
     // newest first (a sighting before a session on the same day)
     const memberIds = new Set(members.map((m) => m.id));
     const nameOf = Object.fromEntries(members.map((m) => [m.id, m.name]));
-    const historyItems = [
+    const allHistory = [
         ...history.map((s) => ({ kind: "session", date: s.date, at: s.finishedAt, item: s })),
         // (Mark As Seen's only: a record's own sighting is on the monkey's page)
         ...spots.filter((s) => memberIds.has(s.monkeyId) && !s.source).map((s) => ({ kind: "spot", date: s.date, at: s.at, item: s })),
@@ -1352,6 +1356,7 @@ export default function MonitoringRecordsPage({ monkeys = [], enclosures = [], s
         (a, b) =>
             b.date.localeCompare(a.date) || (a.kind === b.kind ? String(b.at).localeCompare(String(a.at)) : a.kind === "spot" ? -1 : 1)
     );
+    const historyItems = allHistory.filter((h) => older.within(h.date));
     const canDeleteSpot = (s) => canEnter && !needsSignal && Boolean(staff?.isAdmin || s.loggedBy === staff?.userId);
 
     async function markSeen(monkeyId, values) {
@@ -1570,8 +1575,13 @@ export default function MonitoringRecordsPage({ monkeys = [], enclosures = [], s
                         )
                     )}
                 </ul>
+            ) : allHistory.length ? (
+                <p className="RecordsPage-none">No sessions in the last {older.months} months.</p>
             ) : (
                 <p className="RecordsPage-none">No sessions for {fullName(troop.name)} Troop yet.</p>
+            )}
+            {troop && allHistory.length > 0 && (
+                <ShowOlder months={older.months} hidden={allHistory.length - historyItems.length} onOlder={older.older} />
             )}
         </div>
     );

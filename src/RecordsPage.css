@@ -924,3 +924,20 @@ a.RecordsPage-archivedLink:hover {
     border-radius: 8px;
     user-select: all;
 }
+
+/* Show Older under a log (ShowOlder.jsx): the window, and the button */
+.ShowOlder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 12px 0 0;
+}
+.ShowOlder-note {
+    margin: 12px 0 0;
+    font-size: 13px;
+    color: var(--text-2);
+}
+.ShowOlder .ShowOlder-note {
+    margin: 0;
+}

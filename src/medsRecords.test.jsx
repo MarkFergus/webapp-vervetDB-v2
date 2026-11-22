@@ -168,6 +168,13 @@ describe("Vet Visits", () => {
 });
 
 describe("Vasectomies", () => {
+    // (the Log's vasectomies are from Mar 2026: in its last 6 months)
+    const inApril = () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 3, 1, 9, 0));
+    };
+    afterEach(() => vi.useRealTimers());
+
     test("+ New Vasectomy: boys only; On Site; saved", async () => {
         const { user } = show("vasectomies");
         await user.click(await screen.findByRole("button", { name: "New Vasectomy" }));
@@ -193,6 +200,7 @@ describe("Vasectomies", () => {
         loadVasectomies.mockResolvedValue([
             { id: 3, monkeyId: 1, date: "2026-03-01", vet: "serala", vetOther: "", details: "", vetVisitId: 8, loggedBy: "u-1", loggedByName: "Sam" },
         ]);
+        inApril();
         const { user } = show("vasectomies");
         await user.click(await screen.findByRole("button", { name: "Edit Bruce's vasectomy" }));
         expect(screen.getByText("Its Vet Visit and Medical records will be changed to match.")).toBeInTheDocument();
@@ -209,6 +217,7 @@ describe("Vasectomies", () => {
         loadVasectomies.mockResolvedValue([
             { id: 2, monkeyId: 2, date: "2026-03-01", vet: "on_site", vetOther: "", details: "", loggedBy: "u-3", loggedByName: "Jo" },
         ]);
+        inApril();
         show("vasectomies");
         const row = within(await screen.findByRole("list", { name: "Vasectomies" })).getAllByRole("listitem")[0];
         expect(row).toHaveTextContent("Hermit");

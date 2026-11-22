@@ -9,7 +9,8 @@ import { enclosureHash, isBuilding } from "./enclosures";
 import { fullName } from "./places";
 import { dayText } from "./babyRecords";
 import { summaryDate } from "./feeding";
-import { PAGE_SIZE, checkReport, filterReports, maintenancePlaces } from "./maintenanceRecords";
+import { checkReport, filterReports, maintenancePlaces } from "./maintenanceRecords";
+import ShowOlder, { useOlder } from "./ShowOlder";
 import "./MaintenanceLog.css";
 import "./IntegrationRecordsPage.css"; // (its search, dates and report box)
 import "./MaintenanceRecordsPage.css";
@@ -171,17 +172,16 @@ function ViewList({ reports, enclosures, canLog, me, onSaved, onDeleted, jobs = 
     const [type, setType] = useState("all");
     const [search, setSearch] = useState("");
     const [picked, setPicked] = useState(null);
-    const [shown, setShown] = useState(PAGE_SIZE);
+    // (the last 6 months: Show Older for more)
+    const older = useOlder();
     const [editing, setEditing] = useState(null);
     const [deleting, setDeleting] = useState(null);
     const canChange = (r) => canLog && !me.offline && Boolean(me.isAdmin || (me.userId && r.loggedById === me.userId));
     const placeOf = (r) => enclosures.find((e) => e.id === r.enclosureId) ?? null;
-    const found = filterReports(reports, { type, search, placeId: picked?.id ?? null }, enclosures);
+    const matching = filterReports(reports, { type, search, placeId: picked?.id ?? null }, enclosures);
+    const found = matching.filter((r) => older.within(r.doneOn));
     const hasInside = picked && enclosures.some((e) => e.parentId === picked.id);
-    const filter = (fn) => (value) => {
-        fn(value);
-        setShown(PAGE_SIZE);
-    };
+    const filter = (fn) => (value) => fn(value);
 
     return (
         <>
@@ -199,11 +199,11 @@ function ViewList({ reports, enclosures, canLog, me, onSaved, onDeleted, jobs = 
                 {maintenanceKindsAvailable() && <TypeButtons value={type} onChange={filter(setType)} label="Show" withAll />}
             </div>
             <p className="MaintenancePage-count" role="status">
-                {found.length === 1 ? "1 report" : `${found.length.toLocaleString("en-GB")} reports`}
+                {found.length === 1 ? "1 report" : `${found.length.toLocaleString("en-GB")} reports`} in the last {older.months} months
             </p>
             {found.length ? (
                 <ol className="MaintenancePage-list">
-                    {found.slice(0, shown).map((r) => {
+                    {found.map((r) => {
                         const place = placeOf(r);
                         return (
                             <li key={r.id} className="MaintenancePage-report">
@@ -275,14 +275,14 @@ function ViewList({ reports, enclosures, canLog, me, onSaved, onDeleted, jobs = 
                 </ol>
             ) : (
                 <p className="RecordsPage-none">
-                    {reports.length ? "No reports match. Try another search or type." : "No maintenance reports yet."}
+                    {!reports.length
+                        ? "No maintenance reports yet."
+                        : matching.length
+                          ? `None in the last ${older.months} months.`
+                          : "No reports match. Try another search or type."}
                 </p>
             )}
-            {found.length > shown && (
-                <button type="button" className="Modal-edit is-soft MaintenancePage-more" onClick={() => setShown((n) => n + PAGE_SIZE)}>
-                    See More
-                </button>
-            )}
+            {matching.length > 0 && <ShowOlder months={older.months} hidden={matching.length - found.length} onOlder={older.older} />}
             {deleting && (
                 <DeleteDialog
                     report={deleting}

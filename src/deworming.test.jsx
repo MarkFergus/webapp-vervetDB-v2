@@ -1453,3 +1453,10 @@ describe("monkeys added while completing a list, and Day 4", () => {
         expect(review.queryByRole("button", { name: "Add to Record" })).toBeNull();
     });
 });
+
+test("the sheets go back 15 months, from the 1st of that month (one request a month, for no signal)", async () => {
+    const { sheetsSince } = await vi.importActual("./monkeyData");
+    expect(sheetsSince(new Date(2026, 10, 22))).toBe("2025-08-01");
+    expect(sheetsSince(new Date(2026, 10, 1))).toBe("2025-08-01");
+    expect(sheetsSince(new Date(2026, 11, 1))).toBe("2025-09-01");
+});

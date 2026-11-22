@@ -154,7 +154,8 @@ export default function MonkeyTimeline({ monkey, monkeys = [], enclosures = [], 
             spots: loadSpotSightings([id]),
             moves: loadLastMoves([id]),
             calendar: loadDewormingCalendar(),
-            sheets: loadDewormingSheets(),
+            // (their whole life: every sheet)
+            sheets: loadDewormingSheets({ all: true }),
         };
         const names = Object.keys(parts);
         Promise.allSettled(Object.values(parts)).then((results) => {

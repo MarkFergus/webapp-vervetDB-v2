@@ -150,6 +150,13 @@ describe("Log Job", () => {
 });
 
 describe("History", () => {
+    // (the reports are from Oct 2026: within the last 6 months of this day)
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 10, 22, 9, 0));
+    });
+    afterEach(() => vi.useRealTimers());
+
     test("every report, newest first: the date, type, place (a link) and details", async () => {
         const { user } = open();
         await user.click(await screen.findByRole("tab", { name: "History" }));
@@ -159,16 +166,16 @@ describe("History", () => {
         expect(items[0]).toHaveTextContent("Repair");
         expect(within(items[0]).getByRole("link", { name: "Goliath A" })).toHaveAttribute("href", "#enclosure/2");
         expect(items[0]).toHaveTextContent("Fixed the slide door.");
-        expect(screen.getByText("3 reports")).toBeInTheDocument();
+        expect(screen.getByText("3 reports in the last 6 months")).toBeInTheDocument();
     });
 
     test("Routine / Repair and the search narrow it down", async () => {
         const { user } = open();
         await user.click(await screen.findByRole("tab", { name: "History" }));
         await user.click(within(screen.getByRole("group", { name: "Show" })).getByRole("button", { name: "Routine" }));
-        expect(screen.getByText("2 reports")).toBeInTheDocument();
+        expect(screen.getByText("2 reports in the last 6 months")).toBeInTheDocument();
         await user.type(screen.getByRole("searchbox", { name: "Search enclosures and introcages" }), "goliath");
-        expect(screen.getByText("1 report")).toBeInTheDocument();
+        expect(screen.getByText("1 report in the last 6 months")).toBeInTheDocument();
         expect(screen.getByText("Cut back the grass.")).toBeInTheDocument();
         await user.type(screen.getByRole("searchbox"), " zzz");
         expect(screen.getByText(/No reports match/)).toBeInTheDocument();
@@ -182,14 +189,14 @@ describe("History", () => {
         await user.click(found.getByRole("button", { name: /^GoliathTroop/ }));
         expect(screen.queryByRole("searchbox")).toBeNull();
         expect(screen.getByText("With its introcages")).toBeInTheDocument();
-        expect(screen.getByText("2 reports")).toBeInTheDocument();
+        expect(screen.getByText("2 reports in the last 6 months")).toBeInTheDocument();
         expect(screen.queryByText("Cleaned the water bowls.")).toBeNull();
         // (another place: Clear, then pick it)
         await user.click(screen.getByRole("button", { name: "Clear" }));
-        expect(screen.getByText("3 reports")).toBeInTheDocument();
+        expect(screen.getByText("3 reports in the last 6 months")).toBeInTheDocument();
         await user.type(screen.getByRole("searchbox"), "goliath a");
         await user.click(within(screen.getByRole("list", { name: "Places found" })).getByRole("button", { name: /Goliath A/ }));
-        expect(screen.getByText("1 report")).toBeInTheDocument();
+        expect(screen.getByText("1 report in the last 6 months")).toBeInTheDocument();
         expect(screen.getByText("Fixed the slide door.")).toBeInTheDocument();
     });
 
@@ -217,7 +224,7 @@ describe("History", () => {
         expect(confirm).toHaveClass("is-danger");
         await user.click(confirm);
         await waitFor(() => expect(deleteMaintenance).toHaveBeenCalledWith(3));
-        expect(screen.getByText("2 reports")).toBeInTheDocument();
+        expect(screen.getByText("2 reports in the last 6 months")).toBeInTheDocument();
     });
 
     test("an admin can change anyone's", async () => {
@@ -237,4 +244,23 @@ test("Records: the teams in alphabetical order", () => {
     open("records");
     const names = [...document.querySelectorAll(".RecordsPage-choiceTitle")].map((el) => el.textContent);
     expect(names).toEqual(["Baby Care", "Integration", "Maintenance", "Meds & Sickbay", "Sections"]);
+});
+
+describe("History: the last 6 months", () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 10, 22, 9, 0));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    test("older reports wait for Show Older", async () => {
+        loadAllMaintenance.mockResolvedValue([report(1, 1, "2026-11-01", "routine", "Recent job"), report(2, 1, "2026-03-01", "repair", "Old job")]);
+        const { user } = open();
+        await user.click(await screen.findByRole("tab", { name: "History" }));
+        expect(await screen.findByText("Recent job")).toBeInTheDocument();
+        expect(screen.queryByText("Old job")).toBeNull();
+        await user.click(screen.getByRole("button", { name: "Show Older (1)" }));
+        expect(screen.getByText("Old job")).toBeInTheDocument();
+        expect(screen.getByText("Showing the last year.")).toBeInTheDocument();
+    });
 });

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { IconArchive, IconCheck, IconFileText, IconHistory, IconMail, IconMinus, IconPlaneArrival, IconPresentation, IconUsers } from "@tabler/icons-react";
+import { IconArchive, IconCheck, IconTableExport, IconFileText, IconHistory, IconMail, IconMinus, IconPlaneArrival, IconPresentation, IconUsers } from "@tabler/icons-react";
 import { useAuth } from "./auth";
 import { loadStaff, saveStaffRole, saveStatus } from "./monkeyData";
 import { Choice, Crumbs } from "./PagePicker";
@@ -9,6 +9,7 @@ import StaffActivity from "./StaffActivity";
 import MorningBrief from "./MorningBrief";
 import WeeklyReports from "./WeeklyReports";
 import MonkeyIntake from "./MonkeyIntake";
+import ExportRecords from "./ExportRecords";
 // (only loaded when it's opened)
 const YearEndPresentation = lazy(() => import("./YearEndPresentation"));
 import { ARCHIVE_ROUTE, STATUS_WORDS, archiveIdFromRoute } from "./monkeyStatus";
@@ -30,6 +31,8 @@ import "./AdminPage.css";
 //                                   Profile (#admin/archive/<name>-<id>),
 //                                   with Status Update to change its status
 //                                   or restore it (monkey-archive.sql)
+//   Export Records (#admin/export)  a year's records as one Excel file
+//                                   (ExportRecords.jsx)
 //   Monkey Intake (#admin/intake)   a year's arrivals, releases, deaths,
 //                                   escaped and missing (MonkeyIntake.jsx),
 //                                   as Excel or PDF
@@ -246,6 +249,7 @@ const PARTS = [
     { id: "activity", group: "app", title: "Staff Activity", sub: "What each staff member has added, changed or deleted", Icon: IconHistory },
     { id: "archive", group: "records", title: "Monkey Archive", sub: "Monkeys no longer at the sanctuary: deceased, escaped, missing and released", Icon: IconArchive },
     { id: "intake", group: "records", title: "Monkey Intake", sub: "A year's arrivals, releases, deaths, escapes and missing monkeys, to download", Icon: IconPlaneArrival },
+    { id: "export", group: "records", title: "Export Records", sub: "A year's records in one Excel file: intake, orphans, babies born on site, vet visits, vasectomies, microchips", Icon: IconTableExport },
     { id: "brief", group: "reports", title: "Morning Brief", sub: "Your daily 06:50 email: what needs doing, and what's in it", Icon: IconFileText },
     { id: "reports", group: "reports", title: "Weekly Reports", sub: "Your weekly report email: when it comes and what's in it", Icon: IconMail },
     { id: "year-end", group: "reports", title: "Year End Presentation", sub: "A look back at the year for staff and volunteers, to present or download", Icon: IconPresentation, tag: "In Progress" },
@@ -365,6 +369,11 @@ function AdminPage({ route = "admin", staff = null, onRestored, inert = false, p
                 <>
                     <p className="Admin-intro">Arrivals, releases, deaths, and escaped or missing monkeys, by year.</p>
                     <MonkeyIntake />
+                </>
+            ) : part.id === "export" ? (
+                <>
+                    <p className="Admin-intro">A year&apos;s records, every sheet in one Excel file, with a summary first.</p>
+                    <ExportRecords />
                 </>
             ) : part.id === "year-end" ? (
                 <>

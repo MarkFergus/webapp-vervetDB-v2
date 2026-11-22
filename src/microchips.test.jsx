@@ -62,7 +62,8 @@ describe("the workings", () => {
 describe("Microchips", () => {
     test("the Log: the last 6 months, chip number, details and who", async () => {
         show();
-        expect(loadMicrochips).toHaveBeenCalledWith(microchipLogStart(today()));
+        // (all of them; the last 6 months shown, Show Older for more)
+        expect(loadMicrochips).toHaveBeenCalledWith();
         const list = await screen.findByRole("list", { name: "Microchips" });
         const row = within(list).getAllByRole("listitem")[0];
         expect(row).toHaveTextContent("Bruce");

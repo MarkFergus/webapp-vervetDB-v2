@@ -19,10 +19,8 @@ import {
     VET_PRACTICES,
     VET_REASONS,
     VASECTOMY_STATUS_WORDS,
-    MICROCHIP_LOG_MONTHS,
     chipQuestion,
     chipsByTroop,
-    microchipLogStart,
     vasectomyWhatsApp,
     vasectomyYears,
     vetFormProblems,
@@ -35,6 +33,7 @@ import MonkeyFind from "./MonkeyFind";
 import { summaryDate } from "./feeding";
 import { BabyPhoto } from "./PagePicker";
 import { STATUS_WORDS, archivedProfileHash } from "./monkeyStatus";
+import ShowOlder, { useOlder } from "./ShowOlder";
 import ConfirmBubble from "./ConfirmBubble";
 import "./IntegrationRecordsPage.css";
 import "./IntegrationReports.css"; // (Edit and Delete: Injuries' icons)
@@ -525,6 +524,9 @@ function Vasectomies({ monkeys, canEnter, staff }) {
     }, [version]);
 
     const loaded = Array.isArray(list) ? list : [];
+    // (the Log: the last 6 months, Show Older for more; By Birth Year: all)
+    const shown = useOlder();
+    const logged = loaded.filter((v) => shown.within(v.date));
     return (
         <div className="Meds">
             <div className="RecordsPage-tabRow">
@@ -567,8 +569,10 @@ function Vasectomies({ monkeys, canEnter, staff }) {
                 loaded.length === 0 ? (
                     <p className="RecordsPage-none">No vasectomies recorded yet.</p>
                 ) : (
+                    <>
+                    {logged.length === 0 && <p className="RecordsPage-none">No vasectomies in the last {shown.months} months.</p>}
                     <ul className="Meds-list" aria-label="Vasectomies">
-                        {loaded.map((v) => {
+                        {logged.map((v) => {
                             const name = nameOf(monkeys, v);
                             if (editing === v.id) {
                                 return (
@@ -609,6 +613,8 @@ function Vasectomies({ monkeys, canEnter, staff }) {
                             );
                         })}
                     </ul>
+                    <ShowOlder months={shown.months} hidden={loaded.length - logged.length} onOlder={shown.older} />
+                    </>
                 )
             ) : (
                 <>
@@ -767,7 +773,8 @@ function ChipTroop({ group }) {
 
 function Microchips({ monkeys, canEnter, staff, onChipChanged }) {
     const [tab, setTab] = useState("log");
-    const since = microchipLogStart(dayText(new Date()));
+    // (all of them, the last 6 months shown: Show Older for more)
+    const shown = useOlder();
     // null (loading), [records] or { problem }
     const [list, setList] = useState(null);
     const [adding, setAdding] = useState(false);
@@ -776,15 +783,16 @@ function Microchips({ monkeys, canEnter, staff, onChipChanged }) {
 
     useEffect(() => {
         let current = true;
-        loadMicrochips(since)
+        loadMicrochips()
             .then((found) => current && setList(found))
             .catch((error) => current && setList({ problem: error.message }));
         return () => {
             current = false;
         };
-    }, [since, version]);
+    }, [version]);
 
-    const loaded = Array.isArray(list) ? list : [];
+    const all = Array.isArray(list) ? list : [];
+    const loaded = all.filter((c) => shown.within(c.date));
     const isAdmin = Boolean(staff?.isAdmin);
     return (
         <div className="Meds">
@@ -832,11 +840,14 @@ function Microchips({ monkeys, canEnter, staff, onChipChanged }) {
                     {list.problem}
                 </p>
             ) : loaded.length === 0 ? (
-                <p className="RecordsPage-none">No microchips in the last {MICROCHIP_LOG_MONTHS} months.</p>
+                <>
+                    <p className="RecordsPage-none">No microchips in the last {shown.months} months.</p>
+                    <ShowOlder months={shown.months} hidden={all.length - loaded.length} onOlder={shown.older} />
+                </>
             ) : (
                 <>
                     <p className="SectionsPage-count">
-                        {loaded.length} {loaded.length === 1 ? "microchip" : "microchips"} in the last {MICROCHIP_LOG_MONTHS} months
+                        {loaded.length} {loaded.length === 1 ? "microchip" : "microchips"} in the last {shown.months} months
                     </p>
                     <ul className="Meds-list" aria-label="Microchips">
                         {loaded.map((c) => {
@@ -879,6 +890,7 @@ function Microchips({ monkeys, canEnter, staff, onChipChanged }) {
                             );
                         })}
                     </ul>
+                    <ShowOlder months={shown.months} hidden={all.length - loaded.length} onOlder={shown.older} />
                 </>
             )}
         </div>

@@ -1703,12 +1703,13 @@ export async function addMicrochip(monkeyId, { number, date, note }) {
 // Records → Meds & Sickbay → Microchips: the Microchip records since a day,
 // newest first: { id, monkeyId, date, number, note, loggedBy, loggedByName,
 // monkey ({ name, status }: admins, for archived monkeys) }
-export async function loadMicrochips(since) {
-    const { data, error } = await supabase
+// (since: from that day; none: all of them)
+export async function loadMicrochips(since = null) {
+    const query = supabase
         .from("monkey_records")
         .select(`id, monkey_id, record_date, details, logged_by, logged_by_name, ${MEDS_MONKEY}`)
-        .eq("category", "microchip")
-        .gte("record_date", since)
+        .eq("category", "microchip");
+    const { data, error } = await (since ? query.gte("record_date", since) : query)
         .order("record_date", { ascending: false })
         .order("id", { ascending: false });
     if (error) throw saveProblem(error);
@@ -3044,15 +3045,27 @@ const resultColumns = (lineColumns) =>
 // (deworming-additions.sql: the monkeys staff added, and Day 4)
 const ADDED_COLUMNS = "kind, from_day, added_by_name, day_4, ";
 
-// Every deworming sheet, newest first. Throws a message to show. (Before
-// deworming-results.sql has run: the sheets without their results.)
-export async function loadDewormingSheets() {
-    const load = (columns) =>
-        supabase
-            .from("deworming_sheets")
-            .select(columns)
+// How far back the deworming sheets go (the Deworming page, Morning Brief,
+// Kindle): 15 months, from the 1st of that month (so the request, and the
+// phone's saved copy of it for no signal, only changes once a month); any
+// not approved yet, whenever they started
+export const SHEET_MONTHS = 15;
+export function sheetsSince(today = new Date()) {
+    const start = new Date(Date.UTC(today.getFullYear(), today.getMonth() - SHEET_MONTHS, 1));
+    return start.toISOString().slice(0, 10);
+}
+
+// The deworming sheets, newest first: the last 15 months' and any not
+// approved yet (all: every one, for a monkey's Timeline). Throws a message to
+// show. (Before deworming-results.sql has run: the sheets without their
+// results.)
+export async function loadDewormingSheets({ all = false } = {}) {
+    const load = (columns) => {
+        const query = supabase.from("deworming_sheets").select(columns);
+        return (all ? query : query.or(`start_date.gte.${sheetsSince()},status.neq.approved`))
             .order("start_date", { ascending: false })
             .order("id", { ascending: false });
+    };
     let { data, error } = await load(`${SHEET_COLUMNS}, different_schedule, day_staff, ${resultColumns(ADDED_COLUMNS)}`);
     if (isOlderDatabase(error)) ({ data, error } = await load(`${SHEET_COLUMNS}, different_schedule, ${resultColumns(ADDED_COLUMNS)}`));
     if (isOlderDatabase(error)) ({ data, error } = await load(`${SHEET_COLUMNS}, ${resultColumns(ADDED_COLUMNS)}`));

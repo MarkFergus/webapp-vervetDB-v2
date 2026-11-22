@@ -15,13 +15,14 @@ const SHEET_NAMES = { arrivals: "Arrivals", released: "Released", deceased: "Dec
 // the full text is in the cell)
 export const ROW_HEIGHT = 30;
 
-// One list → the sheet's rows (exported for the tests)
-export function sheetRows(list, year, updated) {
+// One list → the sheet's rows (exported for the tests; Export Records gives
+// its own title and subtitle)
+export function sheetRows(list, year, updated, { title = intakeTitle(year), subtitle = INTAKE_SUBTITLE } = {}) {
     const span = list.columns.length;
     const across = (cell) => [{ ...cell, columnSpan: span }, ...Array(span - 1).fill(null)];
     return [
-        across({ value: intakeTitle(year), fontWeight: "bold", fontSize: 16 }),
-        across({ value: `${INTAKE_SUBTITLE} · Updated: ${updated}`, fontStyle: "italic" }),
+        across({ value: title, fontWeight: "bold", fontSize: 16 }),
+        across({ value: `${subtitle} · Updated: ${updated}`, fontStyle: "italic" }),
         across({ value: list.title, fontWeight: "bold", fontSize: 13, backgroundColor: BAND }),
         list.columns.map((c) => ({ value: c.label, fontWeight: "bold", backgroundColor: HEADING })),
         ...(list.rows.length

@@ -1,4 +1,5 @@
 import { useLeftMonkeys, withLeft } from "./leftMonkeys";
+import ShowOlder, { useOlder } from "./ShowOlder";
 import DoseAmount from "./DoseAmount";
 import { fieldStaff } from "./outbox";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1264,6 +1265,9 @@ export default function DewormingRecordsPage({ monkeys = [], enclosures = [], st
     // those here now)
     const left = useLeftMonkeys();
     const everyone = useMemo(() => withLeft(monkeys, left), [monkeys, left]);
+    // (Lists: the last 6 months', Show Older for more; any not approved yet
+    // always, whenever they started)
+    const older = useOlder();
     // null: loading; { problem }; or the sheets
     const [sheets, setSheets] = useState(null);
     // null (the list), { prepare: true } (custom: true, a custom list),
@@ -1311,6 +1315,7 @@ export default function DewormingRecordsPage({ monkeys = [], enclosures = [], st
         );
     }
 
+    const listed = sheets.filter((s) => s.status !== "approved" || older.within(s.startDate));
     const opened = open?.view ?? open?.edit;
     const sheet = opened ? sheets.find((s) => s.id === opened) : null;
 
@@ -1402,19 +1407,22 @@ export default function DewormingRecordsPage({ monkeys = [], enclosures = [], st
                     {sheets.length === 0 ? (
                         <p className="RecordsPage-intro">No deworming lists yet.</p>
                     ) : (
-                        <ul className="Deworming-list">
-                            {sheets.map((s) => (
-                                <SheetRow
-                                    enclosures={enclosures}
-                                    key={s.id}
-                                    sheet={s}
-                                    monkeys={everyone}
-                                    canPrepare={canPrepare}
-                                    onOpen={() => setOpen({ view: s.id })}
-                                    onDeleted={reload}
-                                />
-                            ))}
-                        </ul>
+                        <>
+                            <ul className="Deworming-list">
+                                {listed.map((s) => (
+                                    <SheetRow
+                                        enclosures={enclosures}
+                                        key={s.id}
+                                        sheet={s}
+                                        monkeys={everyone}
+                                        canPrepare={canPrepare}
+                                        onOpen={() => setOpen({ view: s.id })}
+                                        onDeleted={reload}
+                                    />
+                                ))}
+                            </ul>
+                            <ShowOlder months={older.months} hidden={sheets.length - listed.length} onOlder={older.older} />
+                        </>
                     )}
                 </>
             )}
