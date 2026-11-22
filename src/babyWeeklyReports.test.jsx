@@ -2,7 +2,8 @@
 // WhatsApp text, Save All and View
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { loadBabyWeeklyReports, loadMoves, saveBabyWeeklyReports } from "./monkeyData";
+import { loadBabyWeeklyReports, loadLeftMonkeys, loadMoves, saveBabyWeeklyReports } from "./monkeyData";
+import { forgetLeftMonkeys } from "./leftMonkeys";
 import RecordsPage from "./RecordsPage";
 import { babiesInWeek, parseRecordsRoute, reportWeek, weekCommencing, weeklyBabyText } from "./babyRecords";
 
@@ -12,6 +13,7 @@ vi.mock("./monkeyData", () => ({
     loadMoves: vi.fn(async () => []),
     loadBabyWeeklyReports: vi.fn(async () => []),
     saveBabyWeeklyReports: vi.fn(async (_week, entries) => entries.filter((e) => e.report).length),
+    loadLeftMonkeys: vi.fn(async () => []),
 }));
 
 const BABY_CARE = { id: 9, name: "Baby Care", type: "care_unit", parentId: null, section: "Care Units" };
@@ -32,6 +34,8 @@ beforeEach(() => {
     loadMoves.mockResolvedValue(MOVES);
     loadBabyWeeklyReports.mockResolvedValue([]);
     saveBabyWeeklyReports.mockClear();
+    forgetLeftMonkeys();
+    loadLeftMonkeys.mockResolvedValue([]);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -136,6 +140,17 @@ describe("View", () => {
         expect(screen.queryByRole("button", { name: /Edit/ })).toBeNull();
         fireEvent.click(screen.getAllByRole("button", { name: "Copy" })[0]);
         await waitFor(() => expect(writeText).toHaveBeenCalledWith("*Weekly Baby Report W/C 09.11*\n\n*Masko*\nBottle all gone."));
+    });
+
+    test("a baby who's left since: their name kept (a link to their Full Profile), and in Copy", async () => {
+        const writeText = vi.fn(async () => {});
+        Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+        loadLeftMonkeys.mockResolvedValue([{ id: 50, name: "Gone Baby", status: "deceased", troop: null, introcage: null, img: [], archived: true }]);
+        loadBabyWeeklyReports.mockResolvedValue([{ id: 9, monkeyId: 50, week: "2026-11-09", report: "Quiet week.", loggedByName: "Sam" }]);
+        render(<RecordsPage route="records/baby-care/weekly-reports" monkeys={MONKEYS} enclosures={ENCLOSURES} />);
+        expect(await screen.findByRole("link", { name: "Gone Baby" })).toHaveAttribute("href", "#archived/gone-baby-50");
+        fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+        await waitFor(() => expect(writeText).toHaveBeenCalledWith("*Weekly Baby Report W/C 09.11*\n\n*Gone Baby*\nQuiet week."));
     });
 
     test("Edit: the Not recorded one offered again; only changes are saved", async () => {

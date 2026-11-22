@@ -380,7 +380,8 @@ function UpdateItem({ injuryId, update, injuries, today }) {
 // One injury in a list: its date (Edit / Delete icons on the right), the
 // description, who added it, and Healed? (current) or when it healed (Injury
 // History); then its updates, and Add Update (current ones)
-export function InjuryItem({ entry, injuries, today }) {
+// lookOnly: a monkey who's left (Sections → Injuries → Past): nothing to change
+export function InjuryItem({ entry, injuries, today, lookOnly = false }) {
     const [mode, setMode] = useState(null); // "edit", "delete", "healed" / "restore" (to confirm) or "update" (adding one)
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState(null);
@@ -428,7 +429,7 @@ export function InjuryItem({ entry, injuries, today }) {
                 <span className="Injury-tools">
                     {/* Editors and admins: Healed? on a current one; Restore
                         on a healed one (if it was marked by mistake) */}
-                    {injuries.canAdd && (
+                    {injuries.canAdd && !lookOnly && (
                         <button
                             type="button"
                             className="Modal-edit is-soft Injury-healed"
@@ -438,7 +439,7 @@ export function InjuryItem({ entry, injuries, today }) {
                             {entry.healedOn ? "Restore" : "Healed?"}
                         </button>
                     )}
-                    {injuries.canChange(entry) && (
+                    {injuries.canChange(entry) && !lookOnly && (
                         <>
                             <button
                                 type="button"

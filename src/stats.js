@@ -192,7 +192,9 @@ export const babyAgeText = (birthDate, today = new Date()) => ageFromBirthDate(b
 // This season's Baby Care babies, wherever they are now: those who arrived into
 // Baby Care or one of its areas (they've moved on since, some of them), and any
 // there now whose arrival place wasn't recorded. Born on site, or arrived
-// elsewhere: not theirs. (Baby Care's stats, e.g. Baby Care 2026)
+// elsewhere: not theirs. (Baby Care's stats, e.g. Baby Care 2026.) Those
+// who've left since (archived: leftMonkeys.js) still count: the season's
+// numbers stay as they were.
 export function seasonBabies(monkeys, enclosures, today = new Date()) {
     const unit = enclosures.find((e) => e.type === "care_unit" && e.name === BABY_CARE);
     const places = new Set(unit ? [unit.id, ...enclosures.filter((e) => e.parentId === unit.id).map((e) => e.id)] : []);

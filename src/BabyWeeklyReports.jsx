@@ -15,6 +15,8 @@ import {
     weeklyBabyText,
 } from "./babyRecords";
 import { BabyPhoto } from "./PagePicker";
+import { useLeftMonkeys, withLeft } from "./leftMonkeys";
+import MonkeyName from "./MonkeyName";
 import "./IntegrationReports.css";
 import "./IntegrationRecordsPage.css";
 import "./BabyWeeklyReports.css";
@@ -214,16 +216,16 @@ function ReportsEnter({ monkeys, enclosures, reports, moves, reload }) {
 // ---- View ----
 
 // Edit a week: its babies' boxes (Not recorded ones empty), Save Changes
-function WeekEdit({ week, own, monkeys, enclosures, moves, onSaved, onCancel }) {
+function WeekEdit({ week, own, monkeys, everyone = monkeys, enclosures, moves, onSaved, onCancel }) {
     const [typed, setTyped] = useState(() => Object.fromEntries(own.map((r) => [r.monkeyId, r.report ?? ""])));
     // null, "saving" or { problem }
     const [status, setStatus] = useState(null);
     // The week's babies: those saved, and anyone else in Baby Care that week
     const babies = useMemo(() => {
-        const saved = own.map((r) => monkeys.find((m) => m.id === r.monkeyId)).filter(Boolean);
+        const saved = own.map((r) => everyone.find((m) => m.id === r.monkeyId)).filter(Boolean);
         const more = babiesInWeek(monkeys, enclosures, moves, week).filter((m) => !saved.some((s) => s.id === m.id));
         return [...saved, ...more].sort((a, b) => a.name.localeCompare(b.name));
-    }, [own, monkeys, enclosures, moves, week]);
+    }, [own, monkeys, everyone, enclosures, moves, week]);
     const hereNow = new Set(babyCareBabies(monkeys, enclosures).map((m) => m.id));
     const before = (id) => own.find((r) => r.monkeyId === id)?.report ?? null;
 
@@ -272,6 +274,8 @@ function WeekEdit({ week, own, monkeys, enclosures, moves, onSaved, onCancel }) 
 }
 
 function ReportsView({ monkeys, enclosures, moves, reports, canEnter, reload }) {
+    // (babies who've left keep their names on past weeks: #62)
+    const everyone = withLeft(monkeys, useLeftMonkeys());
     const [all, setAll] = useState(false);
     // The week being edited (one at a time)
     const [editing, setEditing] = useState(null);
@@ -280,7 +284,7 @@ function ReportsView({ monkeys, enclosures, moves, reports, canEnter, reload }) 
     const shown = all ? weeks : weeks.slice(0, WEEKS_AT_FIRST);
     const byName = (list) =>
         list
-            .map((r) => ({ ...r, monkey: monkeys.find((m) => m.id === r.monkeyId) }))
+            .map((r) => ({ ...r, monkey: everyone.find((m) => m.id === r.monkeyId) }))
             .sort((a, b) => (a.monkey?.name ?? "").localeCompare(b.monkey?.name ?? ""));
     return (
         <>
@@ -309,7 +313,7 @@ function ReportsView({ monkeys, enclosures, moves, reports, canEnter, reload }) 
                                                 <IconPencil size={18} aria-hidden="true" />
                                             </button>
                                         )}
-                                        <CopyButton text={weeklyBabyText(week, own, monkeys)} label="Copy" />
+                                        <CopyButton text={weeklyBabyText(week, own, everyone)} label="Copy" />
                                     </span>
                                 )}
                             </div>
@@ -318,6 +322,7 @@ function ReportsView({ monkeys, enclosures, moves, reports, canEnter, reload }) 
                                     week={week}
                                     own={own}
                                     monkeys={monkeys}
+                                    everyone={everyone}
                                     enclosures={enclosures}
                                     moves={moves}
                                     onCancel={() => setEditing(null)}
@@ -333,7 +338,7 @@ function ReportsView({ monkeys, enclosures, moves, reports, canEnter, reload }) 
                                             <BabyPhoto monkey={r.monkey ?? { name: "A baby" }} />
                                             <div className="BabyReports-words">
                                                 <p className="IntegrationPage-pastWhen">
-                                                    <strong>{r.monkey?.name ?? "A baby"}</strong>
+                                                    <strong>{r.monkey ? <MonkeyName monkey={r.monkey} className="" /> : "A baby"}</strong>
                                                     {r.report && <span> · {r.loggedByName ?? "Staff"}</span>}
                                                 </p>
                                                 {r.report ? (

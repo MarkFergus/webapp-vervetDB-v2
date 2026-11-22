@@ -1,4 +1,5 @@
 import { currentBabySeason } from "./ages";
+import { useLeftMonkeys, withLeft } from "./leftMonkeys";
 import { useEffect, useId, useRef, useState } from "react";
 import { IconChartBar, IconSortAscending, IconSortDescending, IconTable, IconTrophy } from "@tabler/icons-react";
 import { bySection, hasTroop, isCareUnit, isInside, sizeText } from "./enclosures";
@@ -595,7 +596,9 @@ export function BabyCareStats({ babies, monkeys = babies, records: given }) {
         };
     }, [given]);
     const records = given ?? loaded;
-    const { youngest, oldest } = youngestOldest(babies);
+    // (their ages now: only babies still here; everything else counts the
+    // whole season's, those who've left too)
+    const { youngest, oldest } = youngestOldest(babies.filter((m) => !m.archived));
     const sex = statsFor(babies).sex;
     // (their age first, it's what you came for; then whose)
     const ageTile = (m) =>
@@ -719,6 +722,9 @@ function StatisticsPage({ monkeys, enclosures, sections, babyRecords, inert = fa
     const bandits = enclosureId === "bandits";
     const babyCareUnit = enclosures.find((e) => isCareUnit(e) && e.name === BABY_CARE);
     const enclosure = enclosures.find((e) => String(e.id) === enclosureId) ?? null;
+    // (Baby Care's season: babies who've left since still count, #62)
+    const left = useLeftMonkeys(enclosure?.name === BABY_CARE);
+    const everyone = withLeft(monkeys, left);
     // (only an enclosure with a troop and introcages has parts to choose)
     const hasParts =
         Boolean(enclosure) && hasTroop(enclosure) && enclosures.some((e) => isInside(e) && e.parentId === enclosure.id);
@@ -804,7 +810,7 @@ function StatisticsPage({ monkeys, enclosures, sections, babyRecords, inert = fa
 
             {enclosure?.name === BABY_CARE ? (
                 // Baby Care: its own stats
-                <BabyCareStats key={enclosure.id} babies={seasonBabies(monkeys, enclosures)} monkeys={monkeys} records={babyRecords} />
+                <BabyCareStats key={enclosure.id} babies={seasonBabies(everyone, enclosures)} monkeys={everyone} records={babyRecords} />
             ) : stats.total === 0 ? (
                 <p className="Stats-none">No monkeys here at the moment.</p>
             ) : (

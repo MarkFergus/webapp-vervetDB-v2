@@ -376,6 +376,15 @@
     color: var(--text-strong);
 }
 
+/* (a monkey who's left: a link to their Full Profile, in blue: MonkeyName.jsx) */
+a.RecordsPage-archivedLink {
+    color: var(--accent);
+    text-decoration: none;
+}
+a.RecordsPage-archivedLink:hover {
+    text-decoration: underline;
+}
+
 .RecordsPage-place,
 .RecordsPage-saved {
     font-size: 13px;

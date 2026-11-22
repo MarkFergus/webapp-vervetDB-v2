@@ -3,7 +3,9 @@ import { IconPlus } from "@tabler/icons-react";
 import { InjuryForm, InjuryItem, useInjuryList } from "./Injuries";
 import { hasTroop } from "./enclosures";
 import { monkeysIn } from "./stats";
-import { fullName, placeLabel } from "./places";
+import { fullName, homeName, placeLabel } from "./places";
+import { useLeftMonkeys } from "./leftMonkeys";
+import MonkeyName, { leftWords } from "./MonkeyName";
 import { dayText } from "./babyRecords";
 import { BabyPhoto } from "./PagePicker";
 import "./IntegrationReports.css"; // (the injuries' list, as in the pop-up)
@@ -108,9 +110,15 @@ export default function SectionsRecordsPage({ monkeys = [], enclosures = [], sta
     );
     const [tab, setTab] = useState("current");
     const past = tab === "past";
+    // (Past: monkeys who've left too, by their last home, so their injuries
+    // stay on record; Current: only those here now)
+    const left = useLeftMonkeys(past);
+    const shownMonkeys = past
+        ? [...troopMonkeys, ...left.filter((m) => all || (troop && homeName(m) === troop.name))].sort((a, b) => a.name.localeCompare(b.name))
+        : troopMonkeys;
     const today = dayText(new Date());
     const injuries = useInjuryList(
-        troopMonkeys.map((m) => m.id),
+        shownMonkeys.map((m) => m.id),
         staff,
         past ? pastSince() : null
     );
@@ -119,7 +127,7 @@ export default function SectionsRecordsPage({ monkeys = [], enclosures = [], sta
 
     // The troop's monkeys with current injuries, by name
     const entries = Array.isArray(injuries.entries) ? injuries.entries : [];
-    const injured = troopMonkeys
+    const injured = shownMonkeys
         .map((monkey) => ({ monkey, list: entries.filter((e) => e.monkeyId === monkey.id) }))
         .filter((g) => g.list.length);
 
@@ -196,14 +204,14 @@ export default function SectionsRecordsPage({ monkeys = [], enclosures = [], sta
                                 <div className="SectionsPage-who">
                                     <BabyPhoto monkey={monkey} />
                                     <span className="RecordsPage-baby">
-                                        <span className="RecordsPage-name">{monkey.name}</span>
-                                        <span className="RecordsPage-place">{placeLabel(monkey)}</span>
+                                        <MonkeyName monkey={monkey} />
+                                        <span className="RecordsPage-place">{monkey.archived ? leftWords(monkey) : placeLabel(monkey)}</span>
                                     </span>
                                 </div>
                                 <div className="Integration-list SectionsPage-injuries">
                                     <ul aria-label={`${monkey.name}'s injuries`}>
                                         {list.map((entry) => (
-                                            <InjuryItem key={entry.id} entry={entry} injuries={injuries} today={today} />
+                                            <InjuryItem key={entry.id} entry={entry} injuries={injuries} today={today} lookOnly={Boolean(monkey.archived)} />
                                         ))}
                                     </ul>
                                 </div>

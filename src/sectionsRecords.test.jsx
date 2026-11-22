@@ -5,7 +5,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import RecordsPage from "./RecordsPage";
 import { OpenMonkeyContext } from "./openMonkey";
-import { addInjury, addInjuryUpdate, loadCurrentInjuries, loadPastInjuries, setInjuryHealed } from "./monkeyData";
+import { addInjury, addInjuryUpdate, loadCurrentInjuries, loadLeftMonkeys, loadPastInjuries, setInjuryHealed } from "./monkeyData";
+import { forgetLeftMonkeys } from "./leftMonkeys";
 
 vi.mock("./monkeyData", async (importOriginal) => ({
     ...(await importOriginal()),
@@ -16,6 +17,7 @@ vi.mock("./monkeyData", async (importOriginal) => ({
     // (monitoring.sql has run)
     injuryUpdatesAvailable: () => true,
     addInjuryUpdate: vi.fn(),
+    loadLeftMonkeys: vi.fn(async () => []),
 }));
 
 const place = (id, name, type, parentId = null) => ({ id, name, type, parentId, sortOrder: id });
@@ -41,6 +43,8 @@ const open = (staff) =>
 
 beforeEach(() => {
     vi.clearAllMocks();
+    forgetLeftMonkeys();
+    loadLeftMonkeys.mockResolvedValue([]);
     localStorage.removeItem("vervetdb-sections-troop");
     localStorage.removeItem("vervetdb-injuries-all");
     loadCurrentInjuries.mockImplementation(async (ids) =>
@@ -196,4 +200,18 @@ test("a monkey's photo opens its pop-up (where the page can open one)", async ()
     );
     await userEvent.click(await screen.findByRole("button", { name: "Open Abby" }));
     expect(openMonkey).toHaveBeenCalledWith(expect.objectContaining({ id: 2, name: "Abby" }));
+});
+
+test("Past: a monkey who's left (from this troop) keeps their healed injuries, name a link, nothing to change; not in Current", async () => {
+    loadLeftMonkeys.mockResolvedValue([{ ...base, id: 9, name: "Old Tom", troop: "Goliath", enclosure: "Goliath", introcage: null, status: "deceased", archived: true }]);
+    loadPastInjuries.mockImplementation(async (ids) => [injury(7, 9, { healedOn: "2026-10-01", healedByName: "Jo" })].filter((e) => ids.includes(e.monkeyId)));
+    open(EDITOR);
+    await screen.findByText("Cut 1");
+    expect(screen.queryByText("Old Tom")).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: "Past" }));
+    const tom = await screen.findByRole("list", { name: "Old Tom's injuries" });
+    expect(within(tom).getByText("Cut 7")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Old Tom" })).toHaveAttribute("href", "#archived/old-tom-9");
+    expect(tom.closest("li.SectionsPage-monkey")).toHaveTextContent("Deceased");
+    expect(within(tom).queryByRole("button", { name: "Restore" })).toBeNull();
 });

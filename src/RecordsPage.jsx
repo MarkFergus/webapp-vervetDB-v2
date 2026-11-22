@@ -52,6 +52,8 @@ import DewormingRecordsPage from "./DewormingRecordsPage";
 import MonitoringRecordsPage from "./MonitoringRecordsPage";
 import MedsRecordsPage from "./MedsRecordsPage";
 import BabyWeeklyReports from "./BabyWeeklyReports";
+import { useLeftMonkeys, withLeft } from "./leftMonkeys";
+import MonkeyName, { leftWords } from "./MonkeyName";
 import "./RecordsPage.css";
 
 // The Records page (#records, staff only): where teams enter their records.
@@ -450,8 +452,8 @@ function BabyHistory({ kind, monkey, records }) {
                     <div className="RecordsPage-cardHead">
                         <BabyPhoto monkey={monkey} />
                         <div className="RecordsPage-baby">
-                            <span className="RecordsPage-name">{monkey.name}</span>
-                            <span className="RecordsPage-place">{placeName(monkey)}</span>
+                            <MonkeyName monkey={monkey} />
+                            <span className="RecordsPage-place">{monkey.archived ? leftWords(monkey) : placeName(monkey)}</span>
                         </div>
                         {latest && (
                             <div className="RecordsPage-latest">
@@ -601,7 +603,9 @@ function WeeklyReport({ monkeys, records }) {
     );
 }
 
-function ViewList({ kind, babies, monkeys, records }) {
+function ViewList({ kind, babies, monkeys: here, records }) {
+    // (babies who've left keep their records: #62)
+    const monkeys = withLeft(here, useLeftMonkeys());
     // Baby Care's babies, then anyone else with records (since moved on)
     const others = [...new Set(records.map((r) => r.monkeyId))]
         .filter((id) => !babies.some((m) => m.id === id))

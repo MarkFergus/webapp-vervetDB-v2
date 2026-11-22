@@ -269,6 +269,9 @@ describe("Baby Care", () => {
             { id: 6, year: SEASON, troop: "Bandits" },
         ];
         expect(seasonBabies(list, places).map((m) => m.id)).toEqual([1, 2]);
+        // (one who's left since, e.g. died: still counts in the season)
+        const gone = { id: 7, year: SEASON, troop: null, status: "deceased", archived: true, arrivalPlaceId: 90 };
+        expect(seasonBabies([...list, gone], places).map((m) => m.id)).toEqual([1, 2, 7]);
     });
 
     test("the selector: Baby Care second, but not Quarantine or Sickbay (for now)", async () => {

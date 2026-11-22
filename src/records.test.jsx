@@ -2,7 +2,8 @@
 // batch (and what to do about ones already saved), and each baby's history
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { loadBabyRecords, loadMoves, saveBabyRecords } from "./monkeyData";
+import { loadBabyRecords, loadLeftMonkeys, loadMoves, saveBabyRecords } from "./monkeyData";
+import { forgetLeftMonkeys } from "./leftMonkeys";
 import RecordsPage from "./RecordsPage";
 import {
     RECORD_KINDS,
@@ -21,7 +22,7 @@ import {
     babiesOn,
 } from "./babyRecords";
 
-vi.mock("./monkeyData", () => ({ loadBabyRecords: vi.fn(), saveBabyRecords: vi.fn(), loadMoves: vi.fn(async () => []) }));
+vi.mock("./monkeyData", () => ({ loadBabyRecords: vi.fn(), saveBabyRecords: vi.fn(), loadMoves: vi.fn(async () => []), loadLeftMonkeys: vi.fn(async () => []) }));
 
 const MILK = RECORD_KINDS.milk;
 const WEIGHTS = RECORD_KINDS.weights;
@@ -146,6 +147,8 @@ const open = (route, { canEnter = true } = {}) => {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    forgetLeftMonkeys();
+    loadLeftMonkeys.mockResolvedValue([]);
     loadBabyRecords.mockResolvedValue([]);
     saveBabyRecords.mockImplementation(async (_kind, entries) => entries.length);
 });
@@ -323,6 +326,16 @@ describe("viewing", () => {
         // (moved on from Baby Care: still there, under its own heading)
         expect(screen.getByRole("heading", { name: "No Longer in Baby Care" })).toBeInTheDocument();
         expect(screen.getByText("Bongo").closest("li")).toHaveTextContent("The first weight.");
+    });
+
+    test("a baby who's left (deceased): still under No Longer in Baby Care, their name a link to their Full Profile", async () => {
+        loadLeftMonkeys.mockResolvedValue([{ id: 40, name: "Tiny", status: "deceased", troop: null, introcage: null, img: [], archived: true }]);
+        loadBabyRecords.mockResolvedValue([record(40, "2026-10-20", 410)]);
+        open("records/baby-care/weights", { canEnter: false });
+        const link = await screen.findByRole("link", { name: "Tiny" });
+        expect(link).toHaveAttribute("href", "#archived/tiny-40");
+        expect(link.closest("li")).toHaveTextContent("Deceased");
+        expect(link.closest("li")).toHaveTextContent("410 g");
     });
 
     test("the history shows the latest 7 days of milk; See More for the rest, See Less back", async () => {

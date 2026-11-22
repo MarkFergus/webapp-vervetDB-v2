@@ -1,3 +1,4 @@
+import { useLeftMonkeys, withLeft } from "./leftMonkeys";
 import DoseAmount from "./DoseAmount";
 import { fieldStaff } from "./outbox";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -809,7 +810,7 @@ function SheetView({ sheet, monkeys, enclosures, canPrepare, canRecord, onEdit, 
                 <ResultsForm
                     sheet={sheet}
                     lines={lines}
-                    monkeys={monkeys}
+                    monkeys={monkeys.filter((m) => !m.archived)}
                     onCancel={() => setRecording(false)}
                     onSaved={onChanged}
                 />
@@ -1259,6 +1260,10 @@ export default function DewormingRecordsPage({ monkeys = [], enclosures = [], st
     // (results carry on with no signal)
     const canRecord = Boolean(fieldStaff(staff)?.canAdd && !fieldStaff(staff).readOnly);
     const groups = useMemo(() => dewormingGroups(enclosures, monkeys), [enclosures, monkeys]);
+    // (past sheets keep the names of monkeys who've left; new lists: only
+    // those here now)
+    const left = useLeftMonkeys();
+    const everyone = useMemo(() => withLeft(monkeys, left), [monkeys, left]);
     // null: loading; { problem }; or the sheets
     const [sheets, setSheets] = useState(null);
     // null (the list), { prepare: true } (custom: true, a custom list),
@@ -1329,7 +1334,7 @@ export default function DewormingRecordsPage({ monkeys = [], enclosures = [], st
         return (
             <SheetView
                 sheet={sheet}
-                monkeys={monkeys}
+                monkeys={everyone}
                 enclosures={enclosures}
                 canPrepare={canPrepare}
                 canRecord={canRecord}
@@ -1403,7 +1408,7 @@ export default function DewormingRecordsPage({ monkeys = [], enclosures = [], st
                                     enclosures={enclosures}
                                     key={s.id}
                                     sheet={s}
-                                    monkeys={monkeys}
+                                    monkeys={everyone}
                                     canPrepare={canPrepare}
                                     onOpen={() => setOpen({ view: s.id })}
                                     onDeleted={reload}

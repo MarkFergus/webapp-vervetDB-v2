@@ -596,6 +596,16 @@ export async function loadArchive(only = null) {
     }));
 }
 
+// The monkeys no longer at the sanctuary (released, deceased, escaped,
+// missing), light: for history lists and season totals to keep their
+// records (staff: archive-staff.sql). Each one archived: true. Throws if they
+// can't be read.
+export async function loadLeftMonkeys() {
+    const { data, error } = await supabase.from("monkeys").select(monkeyColumns).neq("status", "sanctuary").order("id");
+    if (error) throw error;
+    return data.map((row) => ({ ...toAppMonkey(row), archived: true }));
+}
+
 // One archived monkey (staff, looking only: archive-staff.sql), as the
 // archive has them, or null (not archived, or not found)
 export async function loadArchivedMonkey(id) {
