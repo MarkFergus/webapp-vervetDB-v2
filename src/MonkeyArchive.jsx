@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { IconMars, IconMinus, IconPlus, IconSearch, IconVenus } from "@tabler/icons-react";
+import { IconChevronDown, IconMars, IconSearch, IconVenus } from "@tabler/icons-react";
 import { loadArchive } from "./monkeyData";
 import { summaryDate } from "./feeding";
 import { placeName } from "./places";
@@ -111,7 +111,7 @@ function ArchiveRow({ monkey, open, onToggle }) {
                     aria-label={`${open ? "Hide" : "Show"} details for ${monkey.name}`}
                     title={open ? "Hide Details" : "Show Details"}
                 >
-                    {open ? <IconMinus size={16} stroke={2.25} /> : <IconPlus size={16} stroke={2.25} />}
+                    <IconChevronDown className="Archive-chevron" size={16} stroke={2.25} aria-hidden="true" />
                 </button>
             </div>
             {open && (

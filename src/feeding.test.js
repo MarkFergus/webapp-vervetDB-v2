@@ -196,17 +196,24 @@ describe("the AM Plates List", () => {
 });
 
 describe("a troop's feeding, in totals (the Monitoring Notes)", () => {
-    test("the troop's PM bowls, then each introcage's AM plates and PM bowls; Sickbay's left out", () => {
+    test("the troop's PM bowls, then each introcage's AM plates and PM bowls; Sickbay's by name", () => {
         const goliath = byName("Goliath");
         const enclosures = enclosuresArr.map((e) => (e.id === goliath.id ? { ...e, bowls: { small: 0, medium: 3, large: 2 } } : e));
         const monkeys = [
             monkey("Nita", "Goliath A", { amPlates: 2, pmBowls: 1 }),
             monkey("Hope", "Goliath A", { amPlates: 1, pmBowls: 2 }),
             monkey("Ash", "Goliath B", { fedBy: "sickbay" }),
+            monkey("Bea", "Goliath A", { fedBy: "sickbay" }),
+            // (not theirs: staying there for now, or in Sickbay now)
+            { ...monkey("Cal", "Goliath C", { fedBy: "sickbay" }), stay: { introcage: "Goliath B" } },
+            { ...monkey("Dot", "Goliath B", { fedBy: "sickbay" }), inSickbay: true },
         ];
         const fed = troopFeeding("Goliath", monkeys, enclosures, TODAY);
         expect(fed.troopBowls).toBe("3 medium, 2 large");
-        expect(fed.introcages).toEqual([{ name: "Goliath A", plates: 3, bowls: 3 }]);
+        expect(fed.introcages).toEqual([
+            { name: "Goliath A", names: "Hope & Nita", plates: 3, bowls: 3, sickbay: "Bea" },
+            { name: "Goliath B", names: "", plates: 0, bowls: 0, sickbay: "Ash" },
+        ]);
         expect(troopFeeding("Nowhere", monkeys, enclosures, TODAY)).toBeNull();
     });
 });

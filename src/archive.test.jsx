@@ -94,6 +94,23 @@ describe("Status Update's form", () => {
         expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
     });
 
+    test("Missing starts on the Full Profile's Last Seen (still changeable; others start on today)", async () => {
+        const user = userEvent.setup();
+        render(<StatusUpdate name="Nita" choices={["deceased", "missing"]} lastSeen="2026-01-12" onSave={vi.fn()} onCancel={vi.fn()} />);
+        const status = screen.getByLabelText("New Status");
+        await user.selectOptions(status, "missing");
+        expect(screen.getByLabelText("Last Seen")).toHaveValue("2026-01-12");
+        await user.selectOptions(status, "deceased");
+        expect(screen.getByLabelText("Date of Death")).not.toHaveValue("2026-01-12");
+        // (a date chosen by hand stays put)
+        await user.selectOptions(status, "missing");
+        const date = screen.getByLabelText("Last Seen");
+        await user.clear(date);
+        await user.type(date, "2026-01-10");
+        await user.selectOptions(status, "deceased");
+        expect(screen.getByLabelText("Date of Death")).toHaveValue("2026-01-10");
+    });
+
     test("Confirm warns first; a red Confirm then saves", async () => {
         const onSave = vi.fn().mockResolvedValue();
         render(<StatusUpdate name="Nita" choices={["deceased", "escaped", "missing"]} onSave={onSave} onCancel={vi.fn()} />);

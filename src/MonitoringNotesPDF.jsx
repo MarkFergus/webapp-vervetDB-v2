@@ -125,7 +125,7 @@ export function MonitoringNotesPage({ title, date, notes, feeding = null }) {
                 <Text style={styles.none}>Nothing to check this time.</Text>
             )}
 
-            {/* Feeding, in totals: the troop's PM bowls, then each introcage's */}
+            {/* Feeding, in totals: the troop's PM bowls, then each introcage's (and who Sickbay feeds there) */}
             {feeding && (feeding.troopBowls || feeding.introcages.length > 0) && (
                 <>
                     <Text style={styles.heading}>Feeding</Text>
@@ -136,8 +136,17 @@ export function MonitoringNotesPage({ title, date, notes, feeding = null }) {
                     )}
                     {feeding.introcages.map((c) => (
                         <Text key={c.name} style={styles.feeding}>
-                            <Text style={styles.checkTitle}>{c.name}:</Text> AM {plural(c.plates, "plate")} · PM{" "}
-                            {plural(c.bowls, "bowl")}
+                            {/* "Goliath A - Hope & Nita - AM 3 plates · PM 3 bowls",
+                                "Goliath B - Roman & Queenie - Fed by Sickbay" */}
+                            <Text style={styles.checkTitle}>{c.name}</Text>
+                            {[
+                                "",
+                                ...(c.sickbay
+                                    ? [c.sickbay, "Fed by Sickbay"]
+                                    : [c.names, `AM ${plural(c.plates, "plate")} · PM ${plural(c.bowls, "bowl")}`]),
+                            ]
+                                .filter((part, i) => i === 0 || part)
+                                .join(" - ")}
                         </Text>
                     ))}
                 </>

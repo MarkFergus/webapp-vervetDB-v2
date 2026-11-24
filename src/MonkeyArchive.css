@@ -1,6 +1,6 @@
 /* The Monkey Archive (MonkeyArchive.jsx): the list view's look (MonkeyRow.css)
    inside an Admin Dashboard card. Phones: photo, name with "Home · ♀ · 2018"
-   under it, the status (and its date) and the +. Computers: a table: photo |
+   under it, the status (and its date) and the chevron. Computers: a table: photo |
    Name | Home | Sex | Birth Year | Chip | Date | Status | +. */
 
 /* ---- Search and the status pills ---- */
@@ -156,7 +156,7 @@
 }
 
 /* The name, in the display font as on the cards, all of it (a long one
-   wraps); its link covers the whole row (the + sits above it) */
+   wraps); its link covers the whole row (the chevron sits above it) */
 .Archive-link {
     font-family: var(--font-display);
     font-size: 15px;
@@ -282,7 +282,22 @@
     border-color: var(--accent);
 }
 
-/* ---- The + row: the details and the status changes ---- */
+/* (the chevron points up while the row is open) */
+.Archive-chevron {
+    transition: transform 0.15s ease;
+}
+
+.Archive-item.is-open .Archive-chevron {
+    transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .Archive-chevron {
+        transition: none;
+    }
+}
+
+/* ---- The open row: the details and the status changes ---- */
 
 .Archive-details {
     margin: 0 4px 10px;

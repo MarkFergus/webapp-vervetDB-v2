@@ -23,6 +23,7 @@ import { SPECIES } from "./species";
 import { seasonOf } from "./ages";
 import useArrivalInfo from "./useArrivalInfo";
 import useMonitoring from "./useMonitoring";
+import { useMissing } from "./MarkSeen";
 import { placeChoices } from "./enclosures";
 import { BABY_FEEDING, cageHasBaby, isBaby, summaryDate } from "./feeding";
 import { deletePhotos } from "./photoUpload";
@@ -75,6 +76,8 @@ function MonkeyForm({
     // the details)
     const [status, setStatus] = useState({ value: "sanctuary", date: "", lastSeen: "", details: "" });
     const showStatus = Boolean(onStatusUpdate) && !isNew && !quick && isAdmin;
+    // (the Full Profile's Last Seen: Missing's Last Seen to start with)
+    const seen = useMissing(monkey, showStatus);
     // An archived monkey (the Monkey Archive, admins): their last home is
     // kept as it was (no enclosure to choose, no Movement record)
     const archived = !isNew && isArchived(monkey);
@@ -752,6 +755,10 @@ function MonkeyForm({
                                                 ...status,
                                                 value: e.target.value,
                                                 date: e.target.value === "sanctuary" ? "" : status.date || todayText(),
+                                                lastSeen:
+                                                    e.target.value === "missing" && !status.lastSeen && seen.record?.lastSeen
+                                                        ? seen.record.lastSeen
+                                                        : status.lastSeen,
                                             })
                                         }
                                     >

@@ -553,6 +553,7 @@ function MonkeyRecord({ monkey, staff, onEdit, onOpenCard, inert, back, onStatus
                                 name={monkey.name}
                                 choices={statusChoices}
                                 home={monkey.introcage ? fullName(monkey.introcage) : monkey.troop ? `${fullName(monkey.troop)} Troop` : null}
+                                lastSeen={missing.record?.lastSeen ?? null}
                                 onSave={async (values) => {
                                     await onStatusUpdate(monkey, values);
                                     setStatusOpen(false);

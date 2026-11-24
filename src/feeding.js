@@ -7,7 +7,7 @@
 // Only for monkeys in an introcage (not a troop, or a care unit's area),
 // living there or staying there for now (places.js).
 import { ageOf } from "./ages";
-import { currentIntrocage } from "./places";
+import { currentIntrocage, staying } from "./places";
 import { ordinal } from "./enclosures";
 
 export const DEFAULT_FEEDING = {
@@ -248,10 +248,14 @@ function plateSummary(monkeys, enclosures, groups, inGroup, today) {
 
 // A troop's feeding, in totals (the Monitoring Notes): the troop's PM bowls
 // ("2 large, 3 medium", or null), then each of its enclosure's introcages
-// with anyone in it fed by Mainfeed: its AM plates (worked out as on the AM
-// Plates List: babies share one) and PM bowls.
-//   → { troopBowls, introcages: [{ name, plates, bowls }] }, or null (no
-//   such troop enclosure)
+// with anyone in it fed by Mainfeed: who (where they are now), its AM plates
+// (worked out as on the AM Plates List: babies share one) and PM bowls; and
+// the ones Sickbay feeds:
+// who, of those whose home it is (not anyone just staying there, nor anyone
+// in Sickbay now).
+//   → { troopBowls, introcages: [{ name, names: "Nita & Hope" or "", plates,
+//   bowls, sickbay: "Roman & Queenie" or "" }] }, or null (no such troop
+//   enclosure). (Never both: an introcage is fed by one or the other.)
 export function troopFeeding(troopName, monkeys, enclosures, today = new Date()) {
     const enclosure = enclosures.find((e) => e.name === troopName && e.type === "troop");
     if (!enclosure) return null;
@@ -264,9 +268,14 @@ export function troopFeeding(troopName, monkeys, enclosures, today = new Date())
             .map((introcage, i) => {
                 const local = fed.filter((m) => currentIntrocage(m) === introcage.name && fedBy(m) !== "sickbay");
                 const bowls = local.reduce((n, m) => n + feedingOf(m, today, monkeys).pmBowls, 0);
-                return { name: introcage.name, plates: plates[i].plates, bowls };
+                const sickbay = fed
+                    .filter((m) => m.introcage === introcage.name && !staying(m) && !m.inSickbay && m.feeding.fedBy === "sickbay")
+                    .map((m) => m.name)
+                    .sort((a, b) => a.localeCompare(b));
+                const names = namesText(local.map((m) => m.name).sort((a, b) => a.localeCompare(b)));
+                return { name: introcage.name, names, plates: plates[i].plates, bowls, sickbay: namesText(sickbay) };
             })
-            .filter((c) => c.plates || c.bowls),
+            .filter((c) => c.plates || c.bowls || c.sickbay),
     };
 }
 
