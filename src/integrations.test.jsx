@@ -11,7 +11,7 @@ import {
     startIntegration,
     updateIntegrationStatus,
 } from "./monkeyData";
-import { checkReports, integrationChoices, integrationPlace, ongoingRow, reportFrom } from "./integrations";
+import { checkReports, integrationChoices, integrationPlace, isStatusReport, ongoingRow, reportFrom, statusReport } from "./integrations";
 import { addDays, mondayOf } from "./babyRecords";
 
 vi.mock("./monkeyData", async (importOriginal) => ({
@@ -111,7 +111,7 @@ describe("Current Integrations", () => {
 
     test("none yet, or the database not ready", async () => {
         const { unmount } = render(<RecordsPage route="records/integration/current" monkeys={MONKEYS} enclosures={[]} canEnter />);
-        expect(await screen.findByText("No integrations going on at the moment.")).toBeInTheDocument();
+        expect(await screen.findByText("No integrations going on, or ended in the last 6 months.")).toBeInTheDocument();
         unmount();
         loadIntegrations.mockRejectedValue({ code: "42P01" });
         open("records/integration/current");
@@ -231,23 +231,25 @@ describe("Current Integrations", () => {
         expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    test("Update → Cancelled: needs a reason, a green Confirm; it leaves the list", async () => {
+    test("Update → Cancelled: needs a reason, a green Confirm; it moves down the list, Cancelled", async () => {
         loadIntegrations.mockResolvedValue([active(10, 1, "2026-10-20"), active(11, 2, "2026-10-21")]);
-        updateIntegrationStatus.mockResolvedValue({ ...active(10, 1, "2026-10-20"), status: "cancelled" });
+        updateIntegrationStatus.mockResolvedValue({ ...active(10, 1, "2026-10-20"), status: "cancelled", statusOn: "2026-11-25", endedOn: "2026-11-25" });
         const { user } = open("records/integration/current");
         await user.click(await screen.findByRole("button", { name: "Update, Poppy" }));
         await user.selectOptions(screen.getByLabelText("New Status"), "cancelled");
         await user.type(screen.getByLabelText("Notes"), "Not getting on");
         await user.click(screen.getByRole("button", { name: "Confirm" }));
         const ask = screen.getByRole("dialog", { name: "Mark Poppy's integration as Cancelled?" });
-        expect(ask).toHaveTextContent(/will end on .* and leave Current Integrations/);
+        expect(ask).toHaveTextContent(/will end on .*, and stays in Current Integrations as Cancelled for 6 months/);
         const confirm = within(ask).getByRole("button", { name: "Confirm" });
         expect(confirm).toHaveClass("is-confirm");
         await user.click(confirm);
         expect(await screen.findByText("Poppy's integration is now Cancelled.")).toBeInTheDocument();
-        expect(screen.queryByRole("row", { name: /Poppy/ })).toBeNull();
-        expect(screen.queryByText("Poppy")).toBeNull();
-        expect(screen.getByText("Rudi")).toBeInTheDocument();
+        const rows = screen.getAllByRole("row").slice(1);
+        expect(rows.map((r) => within(r).getByText(/Poppy|Rudi/).textContent)).toEqual(["Rudi", "Poppy"]);
+        expect(within(rows[1]).getByText("Cancelled")).toHaveClass("is-cancelled");
+        expect(rows[1]).toHaveTextContent("25th Nov 2026");
+        expect(within(rows[1]).queryByRole("button", { name: /Update/ })).toBeNull();
     });
 
     test("Update: the date can't be before the integration started", async () => {
@@ -288,6 +290,16 @@ test("ongoing rows: To yesterday, From after the last report; never From after T
     // (cancelled: To the day it was cancelled; From no later)
     expect(ongoingRow("2026-11-15", "2026-10-01", thu, "2026-11-20")).toMatchObject({ from: "2026-11-16", to: "2026-11-20" });
     expect(ongoingRow("2026-11-22", "2026-10-01", thu, "2026-11-20")).toMatchObject({ from: "2026-11-20", to: "2026-11-20" });
+});
+
+test("a Status Update's own entry isn't a report (the next From skips it)", () => {
+    const day = "2026-11-21";
+    expect(isStatusReport({ from: day, to: day, report: statusReport("completed", "Settled well") })).toBe(true);
+    expect(isStatusReport({ from: day, to: day, report: statusReport("on_hold") })).toBe(true);
+    expect(isStatusReport({ from: day, to: day, report: statusReport("cancelled", "Too rough") })).toBe(true);
+    // (a real report, even one that mentions it, or a longer period)
+    expect(isStatusReport({ from: day, to: day, report: "Integration completed fine, calm all day" })).toBe(false);
+    expect(isStatusReport({ from: "2026-11-15", to: day, report: "Integration completed" })).toBe(false);
 });
 
 describe("Reports", () => {
@@ -348,10 +360,27 @@ describe("Reports", () => {
         vi.useRealTimers();
     });
 
-    test("Current Integrations: only those still going on", async () => {
+    test("Current Integrations: those going on, and those ended in the last 6 months", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 10, 26, 9));
         open("records/integration/current");
         await waitFor(() => expect(loadIntegrations).toHaveBeenCalled());
-        expect(loadIntegrations).toHaveBeenCalledWith(undefined);
+        expect(loadIntegrations).toHaveBeenCalledWith({ endedSince: "2026-05-26" });
+        vi.useRealTimers();
+    });
+
+    test("Current Integrations: Active, On Hold, then Completed/Cancelled; the latest update first in each", async () => {
+        const ended = (id, monkeyId, status, on) => ({ ...active(id, monkeyId, "2026-09-01"), status, statusOn: on, endedOn: on });
+        loadIntegrations.mockResolvedValue([
+            ended(1, 1, "completed", "2026-11-01"),
+            { ...active(2, 2, "2026-10-01"), status: "on_hold", statusOn: "2026-10-10" },
+            ended(3, 4, "cancelled", "2026-11-20"),
+            active(4, 3, "2026-10-05"),
+        ]);
+        open("records/integration/current");
+        await screen.findByText("Poppy");
+        const statuses = screen.getAllByRole("row").slice(1).map((r) => r.querySelector(".IntegrationPage-status").textContent);
+        expect(statuses).toEqual(["Active", "On Hold", "Cancelled", "Completed"]);
     });
 
     test("none going on: points to Current Integrations", async () => {

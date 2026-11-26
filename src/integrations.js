@@ -37,6 +37,16 @@ export const statusReport = (status, notes = "") => {
     return notes.trim() ? `${line}: ${notes.trim()}` : line;
 };
 
+// Is this report a Status Update's own entry ("Integration completed: …",
+// saved for its day)? Not a report on how it's going, so the next report's
+// From doesn't follow it
+export const isStatusReport = (report) =>
+    report.from === report.to &&
+    Object.values(INTEGRATION_STATUSES).some((word) => {
+        const line = `Integration ${word.toLowerCase()}`;
+        return report.report === line || report.report?.startsWith(`${line}: `);
+    });
+
 // A Status Update's Integration record in the monkey's Rehabilitation
 // records, as the database writes it (integration-records.sql):
 // "Integration placed on hold: <notes>"

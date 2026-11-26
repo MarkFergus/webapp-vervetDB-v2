@@ -323,6 +323,13 @@
     gap: 6px;
 }
 
+/* (a completed or cancelled one: the day it ended, beside its tag) */
+.IntegrationPage-ended {
+    font-size: 13px;
+    color: var(--text-3);
+    white-space: nowrap;
+}
+
 /* Update (its Status Update): a small grey button at the row's end */
 .IntegrationPage-update.Modal-edit {
     height: 30px;

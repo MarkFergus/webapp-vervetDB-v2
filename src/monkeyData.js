@@ -15,6 +15,7 @@ import {
     submit,
 } from "./outbox";
 import { lastContact } from "./offlineFetch";
+import { isStatusReport } from "./integrations";
 import { forgetPhoto, keepPhoto, keptPhoto } from "./outboxPhotos";
 import groupsArr from "./groupsArr";
 import enclosuresArr, { SECTION_NAMES } from "./enclosuresArr";
@@ -1482,12 +1483,16 @@ export async function loadLatestReportDates(monkeyIds) {
     if (!monkeyIds.length) return {};
     const { data, error } = await supabase
         .from("integration_reports")
-        .select("monkey_id, to_date")
+        .select("monkey_id, from_date, to_date, report")
         .in("monkey_id", monkeyIds)
         .order("to_date", { ascending: false });
     if (error) throw error;
     const latest = {};
-    for (const row of data) latest[row.monkey_id] ??= row.to_date;
+    // (a Status Update's own entry isn't a report: isStatusReport)
+    for (const row of data) {
+        if (isStatusReport({ from: row.from_date, to: row.to_date, report: row.report })) continue;
+        latest[row.monkey_id] ??= row.to_date;
+    }
     return latest;
 }
 

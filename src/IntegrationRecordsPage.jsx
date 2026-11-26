@@ -12,6 +12,7 @@ import {
 import { summaryDate } from "./feeding";
 import { fullName } from "./places";
 import { addDays, dayText, mondayOf } from "./babyRecords";
+import { monthsBefore } from "./ShowOlder";
 import {
     INTEGRATION_KINDS,
     INTEGRATION_STATUSES,
@@ -590,7 +591,7 @@ function StatusDialog({ integration, monkey, onSave, onCancel }) {
                         <span>
                             {isCurrent(status)
                                 ? `It stays in Current Integrations, as ${word} from ${longDate(date)}.`
-                                : `It will end on ${longDate(date)} and leave Current Integrations.`}
+                                : `It will end on ${longDate(date)}, and stays in Current Integrations as ${word} for ${PAST_MONTHS} months.`}
                             {` Adds "${statusRecord(status, withNotes ? notes : "")}" to ${monkey.name}'s Rehabilitation records${
                                 withNotes ? " and Integration reports" : ""
                             }.`}
@@ -679,15 +680,81 @@ function StatusDialog({ integration, monkey, onSave, onCancel }) {
     );
 }
 
+// How far back the completed and cancelled ones go
+export const PAST_MONTHS = 6;
+
+// Active, then On Hold, then Completed and Cancelled; in each, the latest
+// update (status change, else start) first
+const STATUS_ORDER = { active: 0, on_hold: 1, completed: 2, cancelled: 2 };
+const latestUpdate = (i) => i.statusOn ?? i.endedOn ?? i.startedOn ?? "";
+const byStatusThenLatest = (a, b) =>
+    STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || latestUpdate(b).localeCompare(latestUpdate(a)) || b.id - a.id;
+
+// The integrations as a table: Monkey, Location, Started, Type, Status
+// (with Update, onUpdate given; an ended one: the day it ended)
+function IntegrationTable({ label, rows, onUpdate = null }) {
+    return (
+        <div className="IntegrationPage-table" role="table" aria-label={label}>
+            <div className="IntegrationPage-row IntegrationPage-head" role="row">
+                <span role="columnheader">Monkey</span>
+                <span role="columnheader">Location</span>
+                <span role="columnheader">Started</span>
+                <span role="columnheader">Type</span>
+                <span role="columnheader">Status</span>
+            </div>
+            {rows.map(({ integration, monkey }) => (
+                <div className="IntegrationPage-row" role="row" key={integration.id}>
+                    <span className="IntegrationPage-monkey" role="cell">
+                        <BabyPhoto monkey={monkey} />
+                        <span className="RecordsPage-name">{monkey.name}</span>
+                    </span>
+                    <span className="IntegrationPage-place" role="cell">
+                        {fullName(integrationPlace(monkey) ?? "") || "–"}
+                    </span>
+                    <span className="IntegrationPage-started" role="cell">
+                        {longDate(integration.startedOn)}
+                    </span>
+                    <span className="IntegrationPage-kind" role="cell">
+                        {INTEGRATION_KINDS[integration.kind]}
+                    </span>
+                    <span className="IntegrationPage-statusCell" role="cell">
+                        <span className={`IntegrationPage-status is-${integration.status}`}>{INTEGRATION_STATUSES[integration.status]}</span>
+                        {!isCurrent(integration.status) && integration.endedOn && (
+                            <span className="IntegrationPage-ended">{longDate(integration.endedOn)}</span>
+                        )}
+                        {onUpdate && isCurrent(integration.status) && (
+                            <button
+                                type="button"
+                                className="Modal-edit is-soft IntegrationPage-update"
+                                aria-label={`Update, ${monkey.name}`}
+                                onClick={() => onUpdate(integration)}
+                            >
+                                <IconPencil size={16} aria-hidden="true" />
+                                Update
+                            </button>
+                        )}
+                    </span>
+                </div>
+            ))}
+        </div>
+    );
+}
+
 function CurrentPage({ monkeys, canEnter }) {
-    const { list, setList } = useIntegrations();
+    // (those going on, and those ended in the last PAST_MONTHS: Past)
+    const [since] = useState(() => monthsBefore(dayText(new Date()), PAST_MONTHS));
+    const { list: all, setList } = useIntegrations(since);
     const [adding, setAdding] = useState(false);
     const [done, setDone] = useState(null);
     // The integration having its Status Update (its id), or null
     const [updating, setUpdating] = useState(null);
-    if (!Array.isArray(list)) return <LoadProblem list={list} />;
+    if (!Array.isArray(all)) return <LoadProblem list={all} />;
+    const list = all.filter((i) => isCurrent(i.status));
     const byId = (id) => monkeys.find((m) => m.id === id);
-    const rows = list.map((i) => ({ integration: i, monkey: byId(i.monkeyId) })).filter((r) => r.monkey);
+    const rows = [...all]
+        .sort(byStatusThenLatest)
+        .map((i) => ({ integration: i, monkey: byId(i.monkeyId) }))
+        .filter((r) => r.monkey);
 
     async function start(monkey, values) {
         const started = await startIntegration(monkey.id, values);
@@ -711,7 +778,7 @@ function CurrentPage({ monkeys, canEnter }) {
                 entryProblem = ` Its entry couldn't be added to the Integration reports (${error.message}), so please add it in Reports.`;
             }
         }
-        setList((l) => (isCurrent(saved.status) ? l.map((i) => (i.id === saved.id ? saved : i)) : l.filter((i) => i.id !== saved.id)));
+        setList((l) => l.map((i) => (i.id === saved.id ? saved : i)));
         setUpdating(null);
         setDone(`${monkey.name}'s integration is now ${INTEGRATION_STATUSES[saved.status]}.${entryProblem}`);
     }
@@ -720,7 +787,8 @@ function CurrentPage({ monkeys, canEnter }) {
     return (
         <>
             <p className="RecordsPage-hint">
-                {canEnter ? "The monkeys being integrated now. Start a new one with New Integration." : "The monkeys being integrated now."}
+                The monkeys being integrated now, then those completed or cancelled in the last {PAST_MONTHS} months.
+                {canEnter && " Start a new one with New Integration."}
             </p>
             {canEnter &&
                 (adding ? (
@@ -744,53 +812,20 @@ function CurrentPage({ monkeys, canEnter }) {
                 </p>
             )}
             {rows.length ? (
-                <div className="IntegrationPage-table" role="table" aria-label="Current integrations">
-                    <div className="IntegrationPage-row IntegrationPage-head" role="row">
-                        <span role="columnheader">Monkey</span>
-                        <span role="columnheader">Location</span>
-                        <span role="columnheader">Started</span>
-                        <span role="columnheader">Type</span>
-                        <span role="columnheader">Status</span>
-                    </div>
-                    {rows.map(({ integration, monkey }) => (
-                        <div className="IntegrationPage-row" role="row" key={integration.id}>
-                            <span className="IntegrationPage-monkey" role="cell">
-                                <BabyPhoto monkey={monkey} />
-                                <span className="RecordsPage-name">{monkey.name}</span>
-                            </span>
-                            <span className="IntegrationPage-place" role="cell">
-                                {fullName(integrationPlace(monkey) ?? "") || "–"}
-                            </span>
-                            <span className="IntegrationPage-started" role="cell">
-                                {longDate(integration.startedOn)}
-                            </span>
-                            <span className="IntegrationPage-kind" role="cell">
-                                {INTEGRATION_KINDS[integration.kind]}
-                            </span>
-                            <span className="IntegrationPage-statusCell" role="cell">
-                                <span className={`IntegrationPage-status is-${integration.status}`}>
-                                    {INTEGRATION_STATUSES[integration.status]}
-                                </span>
-                                {canEnter && (
-                                    <button
-                                        type="button"
-                                        className="Modal-edit is-soft IntegrationPage-update"
-                                        aria-label={`Update, ${monkey.name}`}
-                                        onClick={() => {
-                                            setUpdating(integration.id);
-                                            setDone(null);
-                                        }}
-                                    >
-                                        <IconPencil size={16} aria-hidden="true" />
-                                        Update
-                                    </button>
-                                )}
-                            </span>
-                        </div>
-                    ))}
-                </div>
+                <IntegrationTable
+                    label="Integrations"
+                    rows={rows}
+                    onUpdate={
+                        canEnter
+                            ? (integration) => {
+                                  setUpdating(integration.id);
+                                  setDone(null);
+                              }
+                            : null
+                    }
+                />
             ) : (
-                <p className="RecordsPage-none">No integrations going on at the moment.</p>
+                <p className="RecordsPage-none">No integrations going on, or ended in the last {PAST_MONTHS} months.</p>
             )}
             {open && (
                 <StatusDialog

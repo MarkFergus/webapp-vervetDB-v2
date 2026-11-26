@@ -21,6 +21,14 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.11.2",
+        date: "2026-11-26",
+        changes: [
+            "Added completed and cancelled integrations from the last 6 months to Current Integrations",
+            "Fixed Integration reports: From now follows the last report, not a status update",
+        ],
+    },
+    {
         version: "2.11.1",
         date: "2026-11-26",
         changes: [
