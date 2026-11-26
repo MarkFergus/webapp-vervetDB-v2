@@ -11,7 +11,7 @@ import {
 } from "./monkeyData";
 import { summaryDate } from "./feeding";
 import { fullName } from "./places";
-import { dayText, mondayOf } from "./babyRecords";
+import { addDays, dayText, mondayOf } from "./babyRecords";
 import {
     INTEGRATION_KINDS,
     INTEGRATION_STATUSES,
@@ -24,8 +24,9 @@ import {
     integrationChoices,
     isCurrent,
     integrationPlace,
+    ENDED_WEEKS,
     matchesSearch,
-    reportFrom,
+    ongoingRow,
     statusRecord,
     statusReport,
 } from "./integrations";
@@ -209,11 +210,11 @@ function ReportsView({ monkeys }) {
 }
 
 // Enter: a report for each monkey being integrated, then Save All. Those
-// completed or cancelled this week (Monday to Sunday) stay until the week's
-// over, as they were being integrated during it: From the week's Monday (or
-// the day it started), To the day it ended.
+// completed or cancelled stay for the rest of that week (Monday to Sunday)
+// and ENDED_WEEKS more, for late and follow-up reports: dated as the ongoing
+// ones are.
 function ReportsEnter({ monkeys, canEnter = true }) {
-    const { list } = useIntegrations(mondayOf(dayText(new Date())));
+    const { list } = useIntegrations(addDays(mondayOf(dayText(new Date())), -7 * ENDED_WEEKS));
     const ready = Array.isArray(list);
     // Each one's latest report end ({ monkeyId: date }), for From
     const [latest, setLatest] = useState(null);
@@ -224,17 +225,13 @@ function ReportsEnter({ monkeys, canEnter = true }) {
     const [status, setStatus] = useState(null);
     const ids = useMemo(() => (ready ? list.map((i) => i.monkeyId) : []), [ready, list]);
 
-    // Starting values: From the day after its last report (or the day it
-    // started), To today
+    // Starting values (completed ones too: follow-up reports): From the day
+    // after its last report (or the day it started), To yesterday; cancelled
+    // ones To the day they were cancelled (ongoingRow)
     const startRows = useCallback(
         (dates) =>
             Object.fromEntries(
-                list.map((i) => [
-                    i.monkeyId,
-                    isCurrent(i.status)
-                        ? { from: reportFrom(dates[i.monkeyId], i.startedOn), to: dayText(new Date()), report: "" }
-                        : { from: [i.startedOn, mondayOf(i.endedOn)].sort().at(-1), to: i.endedOn, report: "" },
-                ])
+                list.map((i) => [i.monkeyId, ongoingRow(dates[i.monkeyId], i.startedOn, new Date(), i.status === "cancelled" ? i.endedOn : null)])
             ),
         [list]
     );

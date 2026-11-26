@@ -11,8 +11,8 @@ import {
     startIntegration,
     updateIntegrationStatus,
 } from "./monkeyData";
-import { checkReports, integrationChoices, integrationPlace, reportFrom } from "./integrations";
-import { mondayOf } from "./babyRecords";
+import { checkReports, integrationChoices, integrationPlace, ongoingRow, reportFrom } from "./integrations";
+import { addDays, mondayOf } from "./babyRecords";
 
 vi.mock("./monkeyData", async (importOriginal) => ({
     ...(await importOriginal()),
@@ -278,13 +278,25 @@ describe("Current Integrations", () => {
     });
 });
 
+test("ongoing rows: To yesterday, From after the last report; never From after To, nor before the start", () => {
+    const thu = new Date(2026, 10, 26, 9);
+    expect(ongoingRow("2026-11-15", "2026-10-01", thu)).toEqual({ from: "2026-11-16", to: "2026-11-25", report: "" });
+    // (last report to yesterday: just yesterday)
+    expect(ongoingRow("2026-11-25", "2026-10-01", thu)).toMatchObject({ from: "2026-11-25", to: "2026-11-25" });
+    // (started today: today)
+    expect(ongoingRow(null, "2026-11-26", thu)).toMatchObject({ from: "2026-11-26", to: "2026-11-26" });
+    // (cancelled: To the day it was cancelled; From no later)
+    expect(ongoingRow("2026-11-15", "2026-10-01", thu, "2026-11-20")).toMatchObject({ from: "2026-11-16", to: "2026-11-20" });
+    expect(ongoingRow("2026-11-22", "2026-10-01", thu, "2026-11-20")).toMatchObject({ from: "2026-11-20", to: "2026-11-20" });
+});
+
 describe("Reports", () => {
-    test("a card per monkey being integrated: From (after its last report), To (today), its report", async () => {
+    test("a card per monkey being integrated: From (after its last report), To (yesterday), its report", async () => {
         loadIntegrations.mockResolvedValue([active(10, 1, "2026-10-01"), active(11, 2, "2026-10-15")]);
         loadLatestReportDates.mockResolvedValue({ 1: "2026-10-20" });
         open("records/integration/reports");
         await waitFor(() => expect(screen.getByLabelText("From, Poppy")).toHaveValue("2026-10-21"));
-        expect(screen.getByLabelText("To, Poppy")).toHaveValue(today());
+        expect(screen.getByLabelText("To, Poppy")).toHaveValue(addDays(today(), -1));
         expect(screen.getByLabelText("From, Rudi")).toHaveValue("2026-10-15");
         expect(screen.getByText("Poppy").closest("li")).toHaveTextContent("Last report to 20th Oct 2026");
         expect(screen.getByText("Rudi").closest("li")).toHaveTextContent("No reports yet");
@@ -300,7 +312,7 @@ describe("Reports", () => {
         await user.click(screen.getByRole("button", { name: "Save All" }));
         await waitFor(() => expect(addIntegrationReports).toHaveBeenCalledTimes(1));
         expect(addIntegrationReports.mock.calls[0][0]).toEqual([
-            { monkeyId: 1, from: "2026-10-01", to: today(), report: "Groomed by two adults; calm." },
+            { monkeyId: 1, from: "2026-10-01", to: addDays(today(), -1), report: "Groomed by two adults; calm." },
         ]);
         expect(await screen.findByText("Saved 1 report.")).toBeInTheDocument();
         expect(screen.getByLabelText("Poppy")).toHaveValue("");
@@ -318,19 +330,22 @@ describe("Reports", () => {
         expect(addIntegrationReports).not.toHaveBeenCalled();
     });
 
-    test("one completed this week: still there (asked for), From the week's Monday (or its start), To the day it ended", async () => {
-        const monday = mondayOf(today());
+    test("one completed: still there for that week and 4 more (follow-up reports), dated as the ongoing ones", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 10, 26, 9)); // Thursday 26 Nov
         loadIntegrations.mockResolvedValue([
             active(10, 1, "2026-10-01"),
-            { ...active(11, 2, "2026-10-15"), status: "completed", endedOn: today() },
+            { ...active(11, 2, "2026-10-15"), status: "completed", endedOn: "2026-11-21" },
         ]);
-        loadLatestReportDates.mockResolvedValue({ 2: today() });
+        loadLatestReportDates.mockResolvedValue({ 2: "2026-11-15" });
         open("records/integration/reports");
-        await waitFor(() => expect(screen.getByLabelText("To, Rudi")).toHaveValue(today()));
-        expect(loadIntegrations).toHaveBeenCalledWith({ endedSince: monday });
-        expect(screen.getByLabelText("From, Rudi")).toHaveValue(monday);
+        await waitFor(() => expect(screen.getByLabelText("To, Rudi")).toHaveValue("2026-11-25"));
+        // (this Monday, 23 Nov, less 4 weeks)
+        expect(loadIntegrations).toHaveBeenCalledWith({ endedSince: "2026-10-26" });
+        expect(screen.getByLabelText("From, Rudi")).toHaveValue("2026-11-16");
         expect(screen.getByText("Rudi").closest("li")).toHaveTextContent(/Completed/);
         expect(screen.getByLabelText("From, Poppy")).toHaveValue("2026-10-01");
+        vi.useRealTimers();
     });
 
     test("Current Integrations: only those still going on", async () => {

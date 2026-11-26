@@ -21,6 +21,14 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.11.1",
+        date: "2026-11-26",
+        changes: [
+            "Improved Integration reports: ended integrations stay 4 weeks for follow-up reports",
+            "Improved Monitoring Notes PDF: each introcage's monkeys, including those fed by Sickbay",
+        ],
+    },
+    {
         version: "2.11.0",
         date: "2026-11-22",
         changes: [
