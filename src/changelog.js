@@ -21,6 +21,15 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.11.3",
+        date: "2026-11-30",
+        changes: [
+            "Improved Sign Out: signs out this device only",
+            "Improved Monitoring Summary: no Healed entries or priority \"seen\" line",
+            "Fixed Monitoring Sheets: the last row no longer cut off when printed",
+        ],
+    },
+    {
         version: "2.11.2",
         date: "2026-11-26",
         changes: [
