@@ -170,6 +170,10 @@ export function prioritySeenLine(names) {
     return `${joinNames(names)}${all} seen`;
 }
 
+// A session's Healed entry (an injury update, "Healed" or "Healed: …"):
+// left out of the WhatsApp summary
+export const isHealedNote = (n) => n.kind === "update" && /^Healed(:|$)/.test(n.text ?? "");
+
 // The checks as words in the summary: good / low / not working, good /
 // low / bad, good / low / too much
 const word = (v) => String(v).replace(/_/g, " ");

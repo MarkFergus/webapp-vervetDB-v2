@@ -152,7 +152,8 @@ export function AuthProvider({ children }) {
     }
 
     async function signOut() {
-        await supabase.auth.signOut();
+        // (this device only: other phones and computers stay signed in)
+        await supabase.auth.signOut({ scope: "local" });
         await clearSavedRecords();
     }
 

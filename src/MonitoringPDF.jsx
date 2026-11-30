@@ -11,16 +11,19 @@ import { textWidth } from "./pdfTextWidth";
 //   title: e.g. "Gismo Monitoring Sheet"; groups: monitoringGroups()
 
 const LINE = "0.6pt solid #000";
-// A4 portrait, less the margins and the title. Top and bottom: 36pt
-// (about 13mm), so a printer's own unprintable edge never cuts off the
-// last rows of a full page (a big troop, like Goliath)
+// A4 portrait, less the margins and the title. Top: 36pt (about 13mm);
+// bottom: 57pt (about 20mm): printers can't print as near the bottom edge,
+// so a full page's last row (a big troop, like Dino & Daniel or Gismo) is
+// never cut off
 const PAGE_HEIGHT = 841.89;
 const MARGIN = 36;
+const BOTTOM_MARGIN = 57;
 const TITLE_HEIGHT = 35;
 
 const styles = StyleSheet.create({
     page: {
-        paddingVertical: MARGIN,
+        paddingTop: MARGIN,
+        paddingBottom: BOTTOM_MARGIN,
         paddingHorizontal: 32,
         fontFamily: FORM_FONT,
         color: "#000",
@@ -137,7 +140,7 @@ export function MonitoringSheetPages({ title, groups }) {
             (page, i) => checksOn(i).length + page.reduce((n, g) => n + g.monkeys.length + (g.title ? 1 : 0), 0)
         )
     );
-    const height = Math.max(9, Math.min(17, (PAGE_HEIGHT - 2 * MARGIN - TITLE_HEIGHT) / rows));
+    const height = Math.max(9, Math.min(17, (PAGE_HEIGHT - MARGIN - BOTTOM_MARGIN - TITLE_HEIGHT) / rows));
     const fontSize = Math.min(8.5, height * 0.62);
     // The names column: the longest name and its ♂ / ♀ sign, plus the
     // cell's padding (2 each side) and a little room; the checks' names

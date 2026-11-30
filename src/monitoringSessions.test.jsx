@@ -221,8 +221,8 @@ test("a whole session: Start (the briefing), the checks and checklist, Finish, t
     expect(text).toContain("⚠️ Malawi not seen for 3 sessions (since 12.10)");
     expect(text).toContain("🐒 Paradise eye almost back to normal");
     expect(text).toMatch(/^📋 \*Skunkey Monitoring \d\d\.\d\d\*\n_Raining_\n/);
-    // (Pip: a priority check, seen)
-    expect(text).toContain("Daisy Mae (seen 26.10) and Malawi (seen 12.10)\nPip seen\n");
+    // (Pip: a priority check, seen: no line for them)
+    expect(text).not.toContain("Pip seen");
     expect(text).toMatch(/🥗 good\n💧 good\n⚡️ good \(Gate sticking\)\n☑️ Perimeter checked\n\n🔧 Branches cut$/);
     await user.click(screen.getByRole("button", { name: "Copy for WhatsApp" }));
     expect(writeText).toHaveBeenCalledWith(text);

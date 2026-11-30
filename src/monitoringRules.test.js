@@ -2,6 +2,7 @@
 // seen line, the WhatsApp summary and the alerts
 import {
     prioritySeenLine,
+    isHealedNote,
     isOverdue,
     troopStages,
     latestSessionDays,
@@ -257,4 +258,11 @@ test("the troops' stages: each troop once, from the most urgent to the least", (
         [5, "recent", 0],
         [11, "recent", 0],
     ]);
+});
+
+test("a Healed entry is left out of the summary; other updates aren't", () => {
+    expect(isHealedNote({ kind: "update", text: "Healed" })).toBe(true);
+    expect(isHealedNote({ kind: "update", text: "Healed: scab gone" })).toBe(true);
+    expect(isHealedNote({ kind: "update", text: "Healing well" })).toBe(false);
+    expect(isHealedNote({ kind: "condition", text: "Healed" })).toBe(false);
 });

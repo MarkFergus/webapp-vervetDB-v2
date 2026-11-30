@@ -48,6 +48,7 @@ import {
     FOODS_USED,
     FOOD_LEVELS,
     MUST_SEE_AFTER,
+    isHealedNote,
     WATERS,
     daysBetween,
     isOverdue,
@@ -855,7 +856,8 @@ function SessionPage({ session, troop, monkeys, sessions, spots, staff, onFinish
     );
 }
 
-// The alerts and the WhatsApp summary of a finished session
+// The alerts and the WhatsApp summary of a finished session (no line for
+// the priority monkeys seen, nor the Healed entries)
 function summaryFor(session, troop, facts, notes, today) {
     const names = Object.fromEntries(facts.all.map((m) => [m.id, m.name]));
     // (not those in an introcage or Sickbay, unticked or not: seen every day)
@@ -866,14 +868,6 @@ function summaryFor(session, troop, facts, notes, today) {
     const mustSee = notSeen
         .map((m) => ({ name: m.name, missed: facts.records[m.id].missed + 1, lastSeen: facts.records[m.id].lastSeen }))
         .filter((m) => m.missed >= MUST_SEE_AFTER);
-    // Seen this time: the priority checks, and those who were Must See
-    const prioritySeen = facts.all
-        .filter((m) => session.sightings.find((s) => s.monkeyId === m.id)?.seen)
-        .filter(
-            (m) =>
-                facts.priority[m.id]?.conditionCheck || facts.priority[m.id]?.notes || facts.records[m.id].missed >= MUST_SEE_AFTER
-        )
-        .map((m) => m.name);
     const staleInjuries = facts.current
         .filter((i) => updateNeeded(i, today))
         .map((i) => ({ name: names[i.monkeyId], since: lastNews(i) }));
@@ -885,9 +879,11 @@ function summaryFor(session, troop, facts, notes, today) {
             date: session.date,
             missing,
             total: facts.all.length,
-            prioritySeen,
             mustSee,
-            notes: notes.filter((n) => names[n.monkeyId]).map((n) => ({ name: names[n.monkeyId], text: n.text })),
+            // (not the Healed ones: the summary's about what's still going on)
+            notes: notes
+                .filter((n) => names[n.monkeyId] && !isHealedNote(n))
+                .map((n) => ({ name: names[n.monkeyId], text: n.text })),
             fence: session.fence,
             waters: session.waters,
             food: session.food,
