@@ -30,7 +30,7 @@ import { deletePhotos } from "./photoUpload";
 import PhotosField from "./PhotosField";
 import AddChip from "./AddChip";
 import { useAuth } from "./auth";
-import { ARCHIVE_STATUSES, DETAILS_HINTS, MAX_STATUS_DETAILS, STATUS_WORDS, isArchived, removeWarning } from "./monkeyStatus";
+import { ARCHIVE_STATUSES, BANDITS_TROOP, DETAILS_HINTS, MAX_STATUS_DETAILS, STATUS_WORDS, isArchived, isWild, removeWarning } from "./monkeyStatus";
 import "./Modal.css"; // the Quick Actions form look (the new home)
 import "./MonkeyForm.css";
 import CloseButton from "./CloseButton";
@@ -224,16 +224,31 @@ function MonkeyForm({
     const chooseEnclosure = (event) => {
         const chosen = choices.find((c) => c.key === event.target.value);
         const onlyArea = chosen?.noTroop && chosen.introcages.length === 1 ? String(chosen.introcages[0].id) : "";
-        setForm(withPlace({ ...form, troop: event.target.value, location: chosen && !chosen.noTroop ? "troop" : onlyArea }));
+        const next = { ...form, troop: event.target.value, location: chosen && !chosen.noTroop ? "troop" : onlyArea };
+        // Other + the Bandits: Wild, with the date they joined (optional)
+        if (other && arrivalDetailsAvailable()) {
+            if (chosen?.troop === BANDITS_TROOP && next.arrivalDate === undefined) Object.assign(next, { arrivalDate: "", arrivalReason: "" });
+            if (chosen?.troop !== BANDITS_TROOP && next.arrivalDate !== undefined) {
+                delete next.arrivalDate;
+                delete next.arrivalReason;
+            }
+        }
+        // (Home: Bandits is only for Sickbay)
+        if (chosen?.enclosure !== "Sickbay") next.homeBandits = false;
+        setForm(withPlace(next));
     };
     const choice = choices.find((c) => c.key === form.troop);
+    // Adding a Bandit: Wild (Other), or a new arrival in Sickbay whose home is
+    // the Bandits (Home: Bandits)
+    const banditsChosen = other && choice?.troop === BANDITS_TROOP;
+    const sickbayChosen = rescue && choice?.enclosure === "Sickbay" && troops.includes(BANDITS_TROOP);
     // New Arrival / Other: starting the Enclosure and Location boxes again
     // for the other kind
     function chooseKind(next) {
         if (next === kind) return;
         setKind(next);
         setErrors({});
-        const { arrivalDate, arrivalReason, arrivalRequired, arrivalCondition, ...rest } = form;
+        const { arrivalDate, arrivalReason, arrivalRequired, arrivalCondition, homeBandits, ...rest } = form;
         setForm({
             ...rest,
             troop: "",
@@ -316,6 +331,18 @@ function MonkeyForm({
             // (the quick Edit: a problem with a field it doesn't show)
             if (quick && Object.keys(found).some((field) => field !== "photos")) setProblem("Some of its other details need fixing first: please use Edit on the Full Profile.");
             return;
+        }
+        // A new Bandit: Wild (Other); or taken into care (a New Arrival in
+        // Sickbay, Home: Bandits): their home's the Bandits, in Sickbay now
+        if (isNew && other && values.troop === BANDITS_TROOP) values = { ...values, addAs: { status: "wild" } };
+        if (isNew && rescue && form.homeBandits && sickbayChosen) {
+            values = {
+                ...values,
+                troop: BANDITS_TROOP,
+                introcage: null,
+                introcageId: null,
+                addAs: { in_sickbay: true, sickbay_since: values.arrivalDate || todayText() },
+            };
         }
         // A new home: first its date and reason
         const newHome =
@@ -523,9 +550,24 @@ function MonkeyForm({
                                 </label>
                             </div>
                         )}
+                        {sickbayChosen && (
+                            <label className="MonkeyForm-check">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(form.homeBandits)}
+                                    onChange={(e) => setForm({ ...form, homeBandits: e.target.checked })}
+                                />
+                                <span>Home: Bandits (a wild monkey in care, back to the Bandits on release)</span>
+                            </label>
+                        )}
                         {rescue && (
                             <p className="MonkeyForm-hint">
                                 New arrivals start in a care unit. For adding sanctuary monkeys, select Other at the top.
+                            </p>
+                        )}
+                        {banditsChosen && (
+                            <p className="MonkeyForm-hint">
+                                Added as Wild. Arrival Date: when they joined the Bandits (optional).
                             </p>
                         )}
 
@@ -546,6 +588,7 @@ function MonkeyForm({
                                     />
                                     {errorFor("arrivalDate")}
                                 </label>
+                                {!banditsChosen && (
                                 <label className="MonkeyForm-field">
                                     <span>Arrival Reason {form.arrivalRequired && <em>(required)</em>}</span>
                                     <select
@@ -563,9 +606,10 @@ function MonkeyForm({
                                     </select>
                                     {errorFor("arrivalReason")}
                                 </label>
+                                )}
                                 {/* (once the database has it: optional; not for
                                     monkeys born here) */}
-                                {form.arrivalCondition !== undefined && !bornHere && (
+                                {form.arrivalCondition !== undefined && !bornHere && !banditsChosen && (
                                     <label className="MonkeyForm-field">
                                         <span>Condition Received</span>
                                         <select value={form.arrivalCondition} onChange={set("arrivalCondition")}>
@@ -762,8 +806,9 @@ function MonkeyForm({
                                             })
                                         }
                                     >
-                                        <option value="sanctuary">In Sanctuary</option>
-                                        {ARCHIVE_STATUSES.map((s) => (
+                                        <option value="sanctuary">{isWild(monkey) ? "Wild" : "In Sanctuary"}</option>
+                                        {/* (a Wild Bandit can't escape: nothing to escape from) */}
+                                        {ARCHIVE_STATUSES.filter((s) => !(isWild(monkey) && s === "escaped")).map((s) => (
                                             <option key={s} value={s}>
                                                 {STATUS_WORDS[s]}
                                             </option>

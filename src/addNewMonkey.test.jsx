@@ -137,6 +137,40 @@ describe("a new arrival's Arrival Date and Arrival Reason", () => {
         expect(field("Arrival Date")).toHaveValue(today());
     });
 
+    test("Other + the Bandits: added as Wild, with the date they joined (optional; no reason)", async () => {
+        const user = userEvent.setup();
+        add();
+        await user.click(kind("Other"));
+        await user.type(field("Name"), "Newbie");
+        await user.selectOptions(field("Enclosure"), "Bandits");
+        expect(screen.getByText("Added as Wild. Arrival Date: when they joined the Bandits (optional).")).toBeInTheDocument();
+        expect(field("Arrival Date")).toHaveValue("");
+        expect(screen.queryByLabelText(/Arrival Reason/)).not.toBeInTheDocument();
+        await user.type(field("Arrival Date"), "2026-04-02");
+        await user.click(screen.getByRole("button", { name: "Add Monkey" }));
+        await waitFor(() => expect(saveMonkey).toHaveBeenCalledTimes(1));
+        expect(saveMonkey.mock.calls[0][0]).toMatchObject({ troop: "Bandits", arrivalDate: "2026-04-02", addAs: { status: "wild" } });
+    });
+
+    test("a New Arrival in Sickbay can have Home: Bandits: the Bandits' monkey, in Sickbay now (other care units can't)", async () => {
+        const user = userEvent.setup();
+        add();
+        await user.type(field("Name"), "Wild One");
+        await user.selectOptions(field("Care Unit"), `enclosure:${QUARANTINE.id}`);
+        expect(screen.queryByRole("checkbox", { name: /Home: Bandits/ })).not.toBeInTheDocument();
+        await user.selectOptions(field("Care Unit"), `enclosure:${byKind("care_unit", "Sickbay").id}`);
+        await user.click(screen.getByRole("checkbox", { name: /Home: Bandits/ }));
+        await user.selectOptions(field("Arrival Reason"), "injured");
+        await user.click(screen.getByRole("button", { name: "Add Monkey" }));
+        await waitFor(() => expect(saveMonkey).toHaveBeenCalledTimes(1));
+        expect(saveMonkey.mock.calls[0][0]).toMatchObject({
+            troop: "Bandits",
+            introcageId: null,
+            arrivalReason: "injured",
+            addAs: { in_sickbay: true, sickbay_since: today() },
+        });
+    });
+
     const editMonkey = (extra) =>
         render(
             <MonkeyForm

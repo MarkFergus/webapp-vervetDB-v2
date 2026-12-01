@@ -54,6 +54,8 @@ const toMonkey = (row) => ({
     arrivalDate: row.arrival_date ?? null,
     arrivalReason: row.arrival_reason ?? null,
     arrivalPlaceId: row.arrival_place_id ?? null,
+    // (a newcomer who joined the Bandits: not an arrival into our care)
+    joinedWild: row.joined_wild ?? false,
     status: row.status ?? null,
     statusOn: row.status_on ?? row.released_on ?? null,
     statusDetails: row.status_details ?? row.release_details ?? null,
@@ -68,8 +70,16 @@ export function babyCarePlaces(enclosures) {
     return unit ? [unit.id, ...enclosures.filter((e) => e.parent_id === unit.id).map((e) => e.id)] : [];
 }
 
+// The Bandits' trips in or out in a year
+const wildQuery = (columns, from, to) =>
+    supabase
+        .from("wild_rescues")
+        .select(columns)
+        .or(`and(arrived_on.gte.${from},arrived_on.lte.${to}),and(released_on.gte.${from},released_on.lte.${to})`);
+
 // Everything for a year (admins: archived monkeys too):
-//   { monkeys, babyCarePlaces: [id], namedBy: { monkeyId: name }, integrations, vetVisits,
+//   { monkeys, rescues (the Bandits' trips: { monkeyId, arrivedOn, reason,
+//     releasedOn }), babyCarePlaces: [id], namedBy: { monkeyId: name }, integrations, vetVisits,
 //     vasectomies, milk, weights, counts: { deworming, microchips,
 //     sessions, sightings, maintenance, weeklyReports, photos } }
 export async function loadYearEnd(year) {
@@ -77,16 +87,22 @@ export async function loadYearEnd(year) {
     const columns = "id, name, sex, birth_year, birth_date, arrival_date, arrival_reason, status, status_on, status_details, released_on, release_details, photos, troops(name)";
     // (where they arrived: arrival-place.sql, for Orphan Arrivals; without it, none)
     const [monkeyRows, enclosureRows] = await Promise.all([
-        rows(supabase.from("monkeys").select(`${columns}, arrival_place_id`).order("id"), "monkeys").then(
-            (found) => found ?? rows(supabase.from("monkeys").select(columns).order("id"), "monkeys")
-        ),
+        // (joined_wild: bandits-tracking.sql)
+        rows(supabase.from("monkeys").select(`${columns}, arrival_place_id, joined_wild`).order("id"), "monkeys")
+            .then((found) => found ?? rows(supabase.from("monkeys").select(`${columns}, arrival_place_id`).order("id"), "monkeys"))
+            .then((found) => found ?? rows(supabase.from("monkeys").select(columns).order("id"), "monkeys")),
         rows(supabase.from("enclosures").select("id, name, type, parent_id"), "enclosures"),
     ]);
     if (!monkeyRows) throw new Error("Couldn't read the monkeys just now. Please check your connection and try again.");
     const monkeys = monkeyRows.map(toMonkey);
     const arrived = monkeys.filter((m) => m.arrivalDate >= from && m.arrivalDate <= to).map((m) => m.id);
 
-    const [namedRows, integrations, vetVisits, vasectomies, milk, weights, ...counted] = await Promise.all([
+    const [rescueRows, namedRows, integrations, vetVisits, vasectomies, milk, weights, ...counted] = await Promise.all([
+        // (the Bandits' trips in and out: wild-status.sql; none without it)
+        rows(wildQuery("monkey_id, arrived_on, reason, released_on, ended_as", from, to), "wild rescues").then(
+            // (before wild-escapes.sql: no ended_as)
+            (found) => found ?? rows(wildQuery("monkey_id, arrived_on, reason, released_on", from, to), "wild rescues")
+        ),
         arrived.length ? rows(supabase.from("named_by").select("monkey_id, name").in("monkey_id", arrived), "names") : [],
         rows(
             supabase.from("integrations").select("id, monkey_id, started_on, ended_on, kind, status, place").eq("status", "completed").gte("ended_on", from).lte("ended_on", to).order("ended_on"),
@@ -146,6 +162,13 @@ export async function loadYearEnd(year) {
     for (const row of namedRows ?? []) if (row.name?.trim()) namedBy[row.monkey_id] = row.name.trim();
     return {
         monkeys,
+        rescues: (rescueRows ?? []).map((r) => ({
+            monkeyId: r.monkey_id,
+            arrivedOn: r.arrived_on,
+            reason: r.reason,
+            releasedOn: r.released_on,
+            endedAs: r.ended_as ?? "released",
+        })),
         babyCarePlaces: babyCarePlaces(enclosureRows ?? []),
         namedBy,
         integrations: (integrations ?? []).map((r) => ({

@@ -6,9 +6,12 @@
 //   Orphan Arrivals   Year End's rule (yearEndRules.js isOrphanArrival)
 //   Born On Site      Born Here, born in the year
 //   Vet Visits, Vasectomies, Microchips   Meds & Sickbay's
+//   Bandits           the wild troop's year: who joined, was born, died or
+//                     went missing in the wild (not in our care: not in the
+//                     lists above)
 // Then the Summary: the year's numbers, for the first sheet.
-import { intakeReport, longDate, ageOn } from "./intakeReport";
-import { ARRIVAL_CONDITIONS, ARRIVAL_REASONS, isBornHere } from "./arrival";
+import { intakeReport, longDate, ageOn, wildTrips } from "./intakeReport";
+import { ARRIVAL_CONDITIONS, ARRIVAL_REASONS, WILD_REASONS, isBornHere, reasonWord } from "./arrival";
 import { STATUS_WORDS } from "./monkeyStatus";
 import { VET_REASONS, vetName } from "./medsRules";
 import { isOrphanArrival } from "./yearEndRules";
@@ -38,7 +41,35 @@ export const EXPORT_SHEETS = [
     { id: "vetVisits", sheet: "Vet Visits" },
     { id: "vasectomies", sheet: "Vasectomies" },
     { id: "microchips", sheet: "Microchips" },
+    { id: "bandits", sheet: "Bandits" },
 ];
+
+// What happened to a Bandit, on the Bandits sheet
+export const BANDIT_EVENTS = { joined: "Joined", born: "Born", died: "Died", missing: "Missing" };
+
+// The Bandits' year: [{ what (BANDIT_EVENTS key), date ("2026-06-05", or ""
+// with a year only), monkey, details }], oldest first
+//   bandits: loadBandits' (archived too); rescues: the year's wild rescues
+export function banditEvents(year, bandits = [], rescues = []) {
+    const wild = (m) => m.statusFrom === "wild";
+    const events = [];
+    for (const m of bandits) {
+        // A newcomer who joined (added as Wild, with the date they joined)
+        if (m.joinedWild && inYear(m.arrivalDate, year)) events.push({ what: "joined", date: m.arrivalDate, monkey: m, details: "" });
+        // Born in the troop: their birth date, or failing that their year
+        if (inYear(m.birthDate, year)) events.push({ what: "born", date: m.birthDate, monkey: m, details: m.birthDateApprox ? "Approx. date" : "" });
+        else if (!m.birthDate && Number(m.year) === year) events.push({ what: "born", date: "", monkey: m, details: "Birth year only" });
+        // Found dead, or missing, in the wild (in care: the sanctuary's lists)
+        if (wild(m) && m.status === "deceased" && inYear(m.statusOn, year)) events.push({ what: "died", date: m.statusOn, monkey: m, details: m.statusDetails ?? "" });
+        if (wild(m) && m.status === "missing" && inYear(m.statusOn, year)) events.push({ what: "missing", date: m.statusOn, monkey: m, details: m.statusDetails ?? "" });
+    }
+    // An escape from the sanctuary to the Bandits: they joined
+    for (const r of wildTrips(rescues, year).escaped) {
+        events.push({ what: "joined", date: r.releasedOn, monkey: r.monkey, details: r.releaseDetails || "Escaped from the sanctuary" });
+    }
+    // (a year-only birth after the dated ones)
+    return events.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || a.monkey.name.localeCompare(b.monkey.name));
+}
 
 const NO = { key: "no", label: "No.", width: 5 };
 const DATE = { key: "date", label: "Date", width: 17 };
@@ -60,16 +91,16 @@ const numbered = (rows) => rows.map((row, i) => ({ no: String(i + 1), ...row }))
 // (a record's monkey: from the year's monkeys, else the record's own)
 const nameFor = (record, byId) => byId.get(record.monkeyId)?.name ?? record.monkey?.name ?? "";
 
-// data: { monkeys (as loadIntake's), notes, babyCarePlaces, vetVisits,
-// vasectomies, microchips } → the lists
+// data: { monkeys (as loadIntake's), notes, rescues (the Bandits' trips),
+// babyCarePlaces, vetVisits, vasectomies, microchips } → the lists
 export function exportLists(year, data) {
-    const { monkeys, notes = {}, babyCarePlaces = [], vetVisits = [], vasectomies = [], microchips = [] } = data;
+    const { monkeys, notes = {}, rescues = [], bandits = [], babyCarePlaces = [], vetVisits = [], vasectomies = [], microchips = [] } = data;
     const byId = new Map(monkeys.map((m) => [m.id, m]));
-    const intake = intakeReport(monkeys, year, notes).map((list) => ({
+    const intake = intakeReport(monkeys, year, notes, rescues).map((list) => ({
         ...list,
         sheet: EXPORT_SHEETS.find((s) => s.id === list.id).sheet,
     }));
-    const arrived = monkeys.filter((m) => inYear(m.arrivalDate, year));
+    const arrived = monkeys.filter((m) => inYear(m.arrivalDate, year) && !m.joinedWild);
     const orphans = arrived.filter((m) => !isBornHere(m.arrivalReason) && isOrphanArrival(m, babyCarePlaces)).sort(byDate((m) => m.arrivalDate));
     const bornHere = monkeys
         .filter((m) => isBornHere(m.arrivalReason) && inYear(m.birthDate ?? m.arrivalDate, year))
@@ -161,6 +192,22 @@ export function exportLists(year, data) {
                 }))
             ),
         },
+        {
+            id: "bandits",
+            sheet: "Bandits",
+            title: "The Bandits (wild troop)",
+            none: "Nothing recorded for the Bandits",
+            columns: [NO, DATE, NAME, SEX, { key: "what", label: "What", width: 10 }, { key: "details", label: "Details", width: 44 }],
+            rows: numbered(
+                banditEvents(year, bandits, rescues).map((e) => ({
+                    date: e.date ? dateText(e.date) : String(year),
+                    name: e.monkey.name,
+                    sex: sexText(e.monkey.sex),
+                    what: BANDIT_EVENTS[e.what],
+                    details: e.details?.trim() ?? "",
+                }))
+            ),
+        },
     ];
 }
 
@@ -168,12 +215,17 @@ export function exportLists(year, data) {
 //   lists: exportLists'; data: as exportLists'
 export function exportSummary(year, lists, data) {
     const count = (id) => lists.find((l) => l.id === id)?.rows.length ?? 0;
-    const arrivedFromOutside = data.monkeys.filter((m) => inYear(m.arrivalDate, year) && !isBornHere(m.arrivalReason));
-    const byReason = Object.entries(ARRIVAL_REASONS)
-        .filter(([id]) => !isBornHere(id))
-        .map(([id, label]) => [label, arrivedFromOutside.filter((m) => m.arrivalReason === id).length])
+    // (each arrival's reason: the monkeys', and the Bandits' trips in)
+    const arrivedFromOutside = [
+        ...data.monkeys.filter((m) => inYear(m.arrivalDate, year) && !isBornHere(m.arrivalReason) && !m.joinedWild).map((m) => m.arrivalReason),
+        ...wildTrips(data.rescues ?? [], year).arrived.map((r) => r.reason),
+    ];
+    const reasons = [...Object.keys(ARRIVAL_REASONS).filter((id) => !isBornHere(id)), ...Object.keys(WILD_REASONS)];
+    const byReason = [...new Set(reasons)]
+        .map((id) => [reasonWord(id), arrivedFromOutside.filter((r) => r === id).length])
         .filter(([, n]) => n > 0);
-    const unknownReason = arrivedFromOutside.filter((m) => !ARRIVAL_REASONS[m.arrivalReason]).length;
+    const unknownReason = arrivedFromOutside.filter((r) => !reasonWord(r)).length;
+    const bandits = banditEvents(year, data.bandits ?? [], data.rescues ?? []);
     const visits = (data.vetVisits ?? []).filter((v) => inYear(v.date, year));
     const visitReasons = Object.entries(VET_REASONS)
         .map(([id, label]) => [label, visits.filter((v) => v.reason === id).length])
@@ -216,6 +268,13 @@ export function exportSummary(year, lists, data) {
                 ["   On Site", onSite],
                 ["   At a Vet", snips.length - onSite],
                 ["Microchips", count("microchips")],
+            ],
+        },
+        {
+            title: "Bandits",
+            figures: [
+                ...Object.entries(BANDIT_EVENTS).map(([what, label]) => [label, bandits.filter((e) => e.what === what).length]),
+                ["Brought In for care", wildTrips(data.rescues ?? [], year).arrived.length],
             ],
         },
     ].filter((group) => group.figures.length);

@@ -40,6 +40,8 @@ import { fallbackTo } from "./photoFallback";
 import useSwipe from "./useSwipe";
 import { fullName, placeLabel, staying } from "./places";
 import { inBabyCare, isNewArrival, showsInjuredRescue, showsNewArrival } from "./enclosures";
+import { isBandit, isWild } from "./monkeyStatus";
+import { ARRIVAL_CONDITIONS, WILD_REASONS } from "./arrival";
 import { InjuryForm, InjuriesSection, useInjuries } from "./Injuries";
 import { addCondition, addObservation, addSpotSighting } from "./monkeyData";
 import { fieldStaff } from "./outbox";
@@ -81,7 +83,8 @@ function Modal({
     // until the database has stays: then Return just goes home)
     stayChoices = [],
     staff, // { canSee, canAdd, userId, isAdmin } for Injuries and Monitoring (staff only), or null
-    onRelease, // editors, new arrivals only: Released, async (monkey, { date, details })
+    onRelease, // editors, new arrivals (and Bandits in care: back to Wild): Released, async (monkey, { date, details })
+    onBringIn, // editors, Wild Bandits: Bring In, async (monkey, { date, reason, condition, details })
     position, // { number, total }: where this monkey is in the list (optional)
     placeHref, // the page of where it lives ("#enclosure/57"), or null
     onOpenPage, // Full Profile: opens the monkey's own page (MonkeyPage), (monkey)
@@ -169,6 +172,10 @@ function Modal({
     const [releaseForm, setReleaseForm] = useState(null);
     const [releaseBusy, setReleaseBusy] = useState(false);
     const [releaseProblem, setReleaseProblem] = useState(null);
+    // Bring In (a Wild Bandit, for treatment): its little form
+    const [bringInForm, setBringInForm] = useState(null);
+    const [bringInBusy, setBringInBusy] = useState(false);
+    const [bringInProblem, setBringInProblem] = useState(null);
     // Injuries: New Injury's form, and the current list's fold
     // (Quick Actions' entries carry on with no signal)
     const injuries = useInjuries(monkey?.id, fieldStaff(staff));
@@ -218,28 +225,52 @@ function Modal({
             setSickbayBusy(false);
         }
     }
-    // Saves, and the monkey leaves the app (the pop-up closes); its record stays on file
+    // Saves, and the monkey leaves the app (the pop-up closes); its record
+    // stays on file. A Bandit goes back to Wild and stays in the app.
     async function confirmRelease() {
         setReleaseBusy(true);
         setReleaseProblem(null);
         try {
             await onRelease(monkey, { date: releaseForm.date, details: releaseForm.details });
+            // (a Bandit: still here, Wild, so the form closes)
+            setReleaseForm(null);
+            setMoreOpen(false);
         } catch (err) {
             setReleaseProblem(err.message);
         } finally {
             setReleaseBusy(false);
         }
     }
+    // Bring In: saved, and they're in Sickbay (the pop-up stays open)
+    async function confirmBringIn() {
+        setBringInBusy(true);
+        setBringInProblem(null);
+        try {
+            await onBringIn(monkey, bringInForm);
+            setBringInForm(null);
+            setMoreOpen(false);
+        } catch (err) {
+            setBringInProblem(err.message);
+        } finally {
+            setBringInBusy(false);
+        }
+    }
+    // A Bandit: Wild (Bring In instead of Move to Sickbay), or in care (back
+    // out with Release to Wild, not Return)
+    const bandit = isBandit(monkey);
+    const wild = isWild(monkey);
     // Move to Sickbay: not for new arrivals (anyone in a care unit: a move
-    // there is a change of location, not a stay in Sickbay). Return still
-    // shows if one is somehow marked In Sickbay.
-    const canSickbay = Boolean(onWhereabouts && monkey && (monkey.inSickbay || !isNewArrival(monkey)));
+    // there is a change of location, not a stay in Sickbay), nor a Wild
+    // Bandit. Return still shows if one is somehow marked In Sickbay.
+    const canSickbay = Boolean(onWhereabouts && monkey && !wild && (monkey.inSickbay || !isNewArrival(monkey)));
     // Where it is for now: staying in an introcage (its name), and whether
     // it's away from home at all
     const stayingIn = monkey ? staying(monkey) : null;
     const away = Boolean(monkey?.inSickbay || stayingIn);
     // Move to Introcage: when the database has stays and it's at home
-    const canStay = Boolean(onWhereabouts && monkey && !away && stayChoices.length);
+    const canStay = Boolean(onWhereabouts && monkey && !away && !wild && stayChoices.length);
+    // Return: not for a Bandit in care (Release to Wild instead)
+    const canReturn = Boolean(onWhereabouts && away && !bandit);
     // Return: from Sickbay, asks where to (home, or its own enclosure's
     // introcages); otherwise (a stay, or nowhere else to go) just asks to
     // confirm going home
@@ -256,7 +287,7 @@ function Modal({
         (form.to === "introcage" || (form.to === "return" && Boolean(form.introcageId)));
     // A tap outside Quick Actions closes it, unless one of its forms is open
     // (so a half-filled form isn't lost)
-    const formOpen = Boolean(sickbayForm || releaseForm || injuryForm || observationForm || conditionForm || seenForm);
+    const formOpen = Boolean(sickbayForm || releaseForm || bringInForm || injuryForm || observationForm || conditionForm || seenForm);
     // Any form open in the pop-up (these, or one in a list: editing an
     // injury, adding an update…) holds it: no other monkey and no closing
     // until its Cancel or Confirm (formLock.js)
@@ -277,6 +308,8 @@ function Modal({
     function resetSickbay() {
         setReleaseForm(null);
         setReleaseProblem(null);
+        setBringInForm(null);
+        setBringInProblem(null);
         setMoreOpen(false);
         setInjuryForm(false);
         setConditionForm(false);
@@ -423,7 +456,7 @@ function Modal({
                             {/* Quick Actions (editors): an icon top left (opposite
                                 close) that drops down the quick actions; each one's
                                 little form opens in the same drop-down */}
-                            {(canSickbay || canStay || (onWhereabouts && away) || onRelease || injuries.canAdd) && (
+                            {(canSickbay || canStay || canReturn || onRelease || onBringIn || injuries.canAdd) && (
                                 <div className="Modal-moreActions" ref={moreRef}>
                                     <button
                                         type="button"
@@ -483,7 +516,7 @@ function Modal({
                                             )}
                                             {/* Return: a check first (from Sickbay, with
                                                 somewhere else to go: where to) */}
-                                            {onWhereabouts && away && !formOpen && (
+                                            {canReturn && !formOpen && (
                                                 <button
                                                     type="button"
                                                     className="Modal-edit is-sickbay"
@@ -497,6 +530,18 @@ function Modal({
                                                     {sickbayBusy ? "Saving…" : `Return to ${homeWord(monkey)}`}
                                                 </button>
                                             )}
+                                            {onBringIn && !formOpen && (
+                                                <button
+                                                    type="button"
+                                                    className="Modal-edit is-sickbay"
+                                                    onClick={() =>
+                                                        setBringInForm({ date: todayText(), reason: "injured", condition: "", details: "" })
+                                                    }
+                                                >
+                                                    <IconAmbulance size={18} aria-hidden="true" />
+                                                    Bring In
+                                                </button>
+                                            )}
                                             {onRelease && !formOpen && (
                                                 <button
                                                     type="button"
@@ -504,7 +549,7 @@ function Modal({
                                                     onClick={() => setReleaseForm({ date: todayText(), details: "" })}
                                                 >
                                                     <IconTrees size={18} aria-hidden="true" />
-                                                    Release to Wild
+                                                    {bandit ? "Release to Bandits" : "Release to Wild"}
                                                 </button>
                                             )}
                                             {injuries.canAdd && !formOpen && (
@@ -591,6 +636,87 @@ function Modal({
                                                     }}
                                                 />
                                             )}
+                                            {bringInForm && (
+                                                <div className="Modal-sickbayForm">
+                                                    <label>
+                                                        <span>Date Brought In</span>
+                                                        <input
+                                                            type="date"
+                                                            value={bringInForm.date}
+                                                            max={todayText()}
+                                                            onChange={(e) => setBringInForm({ ...bringInForm, date: e.target.value })}
+                                                        />
+                                                    </label>
+                                                    <div className="Modal-bringInPair">
+                                                        <label>
+                                                            <span>Reason</span>
+                                                            <select
+                                                                value={bringInForm.reason}
+                                                                onChange={(e) => setBringInForm({ ...bringInForm, reason: e.target.value })}
+                                                            >
+                                                                {Object.entries(WILD_REASONS).map(([id, word]) => (
+                                                                    <option key={id} value={id}>
+                                                                        {word}
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                        </label>
+                                                        <label>
+                                                            <span>Condition Received</span>
+                                                            <select
+                                                                value={bringInForm.condition}
+                                                                onChange={(e) => setBringInForm({ ...bringInForm, condition: e.target.value })}
+                                                            >
+                                                                <option value="">Choose…</option>
+                                                                {Object.entries(ARRIVAL_CONDITIONS).map(([id, word]) => (
+                                                                    <option key={id} value={id}>
+                                                                        {word}
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                        </label>
+                                                    </div>
+                                                    <label>
+                                                        <span>Details (optional)</span>
+                                                        <textarea
+                                                            rows={3}
+                                                            value={bringInForm.details}
+                                                            maxLength={500}
+                                                            placeholder="What's wrong, or what they're in for"
+                                                            onChange={(e) => setBringInForm({ ...bringInForm, details: e.target.value })}
+                                                        />
+                                                    </label>
+                                                    <p className="StatusUpdate-warning is-restore">
+                                                        <IconAlertTriangle size={18} aria-hidden="true" />
+                                                        <span>
+                                                            {monkey.name} goes to Sickbay, In Sanctuary until Release to Bandits.
+                                                        </span>
+                                                    </p>
+                                                    {bringInProblem && (
+                                                        <p className="Modal-sickbayProblem" role="alert">
+                                                            {bringInProblem}
+                                                        </p>
+                                                    )}
+                                                    <div className="Modal-sickbayActions">
+                                                        <button
+                                                            type="button"
+                                                            className="Modal-edit is-confirm"
+                                                            disabled={bringInBusy || !bringInForm.date || !bringInForm.condition}
+                                                            onClick={confirmBringIn}
+                                                        >
+                                                            {bringInBusy ? "Saving…" : "Confirm"}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="Modal-edit is-cancel"
+                                                            disabled={bringInBusy}
+                                                            onClick={resetSickbay}
+                                                        >
+                                                            Cancel
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )}
                                             {releaseForm && (
                                                 <div className="Modal-sickbayForm">
                                                     <label>
@@ -612,11 +738,14 @@ function Modal({
                                                             onChange={(e) => setReleaseForm({ ...releaseForm, details: e.target.value })}
                                                         />
                                                     </label>
-                                                    {/* (a one-way step: clear before Confirm) */}
-                                                    <p className="StatusUpdate-warning">
+                                                    {/* (a one-way step: clear before Confirm; a
+                                                        Bandit goes back to their troop, Wild) */}
+                                                    <p className={`StatusUpdate-warning${bandit ? " is-restore" : ""}`}>
                                                         <IconAlertTriangle size={18} aria-hidden="true" />
                                                         <span>
-                                                            {monkey.name} will no longer appear in the app. Their record stays on file.
+                                                            {bandit
+                                                                ? `${monkey.name} goes back to the Bandits, as Wild.`
+                                                                : `${monkey.name} will no longer appear in the app. Their record stays on file.`}
                                                         </span>
                                                     </p>
                                                     {releaseProblem && (

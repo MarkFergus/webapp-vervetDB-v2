@@ -785,6 +785,13 @@
     width: 100%;
 }
 
+/* Bring In: Reason and Condition Received side by side */
+.Modal-bringInPair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
 .Modal-sickbayForm label {
     display: flex;
     flex-direction: column;

@@ -727,3 +727,21 @@
     display: flex;
     gap: 8px;
 }
+
+/* A single tick box under a field (Home: Bandits) */
+.MonkeyForm-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.MonkeyForm .MonkeyForm-check input {
+    width: 18px;
+    height: 18px;
+    margin: 1px 0 0;
+    flex: none;
+    accent-color: var(--green);
+}

@@ -16,6 +16,7 @@ import {
 } from "./outbox";
 import { lastContact } from "./offlineFetch";
 import { isStatusReport } from "./integrations";
+import { LIVE_STATUSES } from "./monkeyStatus";
 import { forgetPhoto, keepPhoto, keptPhoto } from "./outboxPhotos";
 import groupsArr from "./groupsArr";
 import enclosuresArr, { SECTION_NAMES } from "./enclosuresArr";
@@ -155,6 +156,11 @@ export function toAppMonkey(row) {
         monkey.statusOn = row.status_on ?? row.released_on ?? null;
         monkey.statusDetails = row.status_details ?? row.release_details ?? null;
     }
+    // ...where they were when it changed ("wild": a Bandit found dead or
+    // missing in the wild), and whether they joined the Bandits as a
+    // newcomer: bandits-tracking.sql
+    if ("status_from" in row) monkey.statusFrom = row.status_from;
+    if ("joined_wild" in row) monkey.joinedWild = row.joined_wild;
     // ...and a species: "vervet", "samango" or "bush_baby" (species.sql)
     if ("species" in row) monkey.species = row.species;
     // ...and a birth date: "2026-11-12" or null (unknown), and whether it's
@@ -323,7 +329,8 @@ async function loadMonkeys() {
         const hasStatus = COLUMN_SETS.indexOf(columns) <= COLUMN_SETS.indexOf(STATUS_MONKEY_COLUMNS);
         result = await fetchAll(() => {
             const query = supabase.from("monkeys").select(columns).order("id");
-            return hasStatus ? query.eq("status", "sanctuary") : query;
+            // (the sanctuary's, and the Wild ones: the Bandits)
+            return hasStatus ? query.in("status", LIVE_STATUSES) : query;
         });
         if (result.error?.code !== "42703") return { result, columns };
     }
@@ -478,8 +485,11 @@ async function updateMonkey(id, row, move) {
 // Saves a monkey (site shape). With an id, updates that monkey; without one,
 // adds a new monkey. Returns the saved monkey (site shape, with its id).
 //   move: changing where it lives (Edit): its date and reason, or null
+//   monkey.addAs (adding only): how they start, e.g. { status: "wild" } (a
+//   Bandit) or { in_sickbay: true, sickbay_since } (a Bandit taken into care)
 export async function saveMonkey(monkey, troopIds, id, move = null) {
     const row = toDatabaseRow(monkey, troopIds);
+    if (!id && monkey.addAs) Object.assign(row, monkey.addAs);
     const { data, error } = id
         ? await updateMonkey(id, row, move)
         : await supabase.from("monkeys").insert(row).select(monkeyColumns).single();
@@ -550,7 +560,8 @@ export async function saveStatus(id, { status, date, details = "" }) {
         console.error("Saving the status failed:", error);
         throw saveProblem(error);
     }
-    if (status !== "sanctuary") return null;
+    // (back in the app's lists: at the sanctuary, or a Bandit back to Wild)
+    if (!LIVE_STATUSES.includes(status)) return null;
     const { data, error: loadError } = await supabase.from("monkeys").select(monkeyColumns).eq("id", id).single();
     if (loadError) throw saveProblem(loadError);
     return toAppMonkey(data);
@@ -570,6 +581,9 @@ async function saveOldRelease(id, { date, details }) {
 // Editors.
 export const saveRelease = (id, { date, details = "" }) => saveStatus(id, { status: "released", date, details });
 
+// (the statuses not in the archive: at the sanctuary, and Wild)
+const NOT_ARCHIVED = `(${LIVE_STATUSES.join(",")})`;
+
 // The Monkey Archive (admins): every monkey no longer at the sanctuary (or
 // just one: only, their id),
 // each with its status changes (its Status records, newest first: { id,
@@ -579,7 +593,7 @@ export async function loadArchive(only = null) {
     const query = supabase
         .from("monkeys")
         .select(`${monkeyColumns}, status_on, status_details, released_on, release_details`)
-        .neq("status", "sanctuary");
+        .not("status", "in", NOT_ARCHIVED);
     const { data, error } = await (only === null ? query : query.eq("id", only)).order("id");
     if (error) throw error;
     const ids = data.map((row) => row.id);
@@ -606,7 +620,7 @@ export async function loadArchive(only = null) {
 // records (staff: archive-staff.sql). Each one archived: true. Throws if they
 // can't be read.
 export async function loadLeftMonkeys() {
-    const { data, error } = await supabase.from("monkeys").select(monkeyColumns).neq("status", "sanctuary").order("id");
+    const { data, error } = await supabase.from("monkeys").select(monkeyColumns).not("status", "in", NOT_ARCHIVED).order("id");
     if (error) throw error;
     return data.map((row) => ({ ...toAppMonkey(row), archived: true }));
 }
@@ -628,11 +642,15 @@ export async function loadIntake(year) {
     const from = `${year}-01-01`;
     const to = `${year}-12-31`;
     const within = (column) => `and(${column}.gte.${from},${column}.lte.${to})`;
-    const { data, error } = await supabase
-        .from("monkeys")
-        .select(`${monkeyColumns}, status_on, status_details, released_on, release_details`)
-        .or([within("arrival_date"), within("status_on"), within("released_on")].join(","))
-        .order("id");
+    const query = (extra) =>
+        supabase
+            .from("monkeys")
+            .select(`${monkeyColumns}, status_on, status_details, released_on, release_details${extra}`)
+            .or([within("arrival_date"), within("status_on"), within("released_on")].join(","))
+            .order("id");
+    let { data, error } = await query(", status_from, joined_wild");
+    // (before bandits-tracking.sql)
+    if (error?.code === "42703") ({ data, error } = await query(""));
     if (error) throw error;
     const monkeys = data.map(toAppMonkey);
     const arrived = monkeys.filter((m) => m.arrivalDate?.startsWith(`${year}-`)).map((m) => m.id);
@@ -641,7 +659,107 @@ export async function loadIntake(year) {
         const info = await supabase.from("arrival_info").select("monkey_id, info").in("monkey_id", arrived);
         for (const row of info.data ?? []) notes[row.monkey_id] = row.info;
     }
-    return { monkeys, notes };
+    return { monkeys, notes, rescues: await loadWildRescues(year) };
+}
+
+// The Bandits (staff: archived ones too, for the Bandits sheet), with
+// where they were at their last status change and whether they joined as
+// newcomers; none if they can't be read
+export async function loadBandits() {
+    const troop = await supabase.from("troops").select("id").eq("name", "Bandits").maybeSingle();
+    if (troop.error || !troop.data) return [];
+    const query = (extra) =>
+        supabase
+            .from("monkeys")
+            .select(`${monkeyColumns}, status_on, status_details${extra}`)
+            .eq("troop_id", troop.data.id)
+            .order("id");
+    let { data, error } = await query(", status_from, joined_wild");
+    if (error?.code === "42703") ({ data, error } = await query(""));
+    if (error) {
+        console.error("Loading the Bandits failed:", error);
+        return [];
+    }
+    return data.map(toAppMonkey);
+}
+
+// ---- Wild rescues (wild-status.sql): the Bandits' trips in and out ----
+
+// A trip, as the app has it: { id, monkey (the app's), arrivedOn, reason,
+// condition, details, releasedOn, releaseDetails }
+const toWildRescue = (row) => ({
+    id: row.id,
+    monkey: toAppMonkey(row.monkey),
+    arrivedOn: row.arrived_on,
+    reason: row.reason,
+    condition: row.condition,
+    details: row.details ?? "",
+    releasedOn: row.released_on,
+    releaseDetails: row.release_details ?? "",
+    // how the stay ended: "released" (back to Wild), or "escaped"
+    // (wild-escapes.sql; before it, all released)
+    endedAs: row.ended_as ?? "released",
+});
+
+// The trips in or out in a year (staff), oldest first; none before
+// wild-status.sql has run, or if they can't be read
+export async function loadWildRescues(year) {
+    const from = `${year}-01-01`;
+    const to = `${year}-12-31`;
+    const within = (column) => `and(${column}.gte.${from},${column}.lte.${to})`;
+    const query = (columns) =>
+        supabase
+            .from("wild_rescues")
+            .select(`${columns}, monkey:monkeys!inner(${monkeyColumns})`)
+            .or([within("arrived_on"), within("released_on")].join(","))
+            .order("id");
+    const COLUMNS = "id, arrived_on, reason, condition, details, released_on, release_details";
+    let { data, error } = await query(`${COLUMNS}, ended_as`);
+    // (before wild-escapes.sql: no ended_as)
+    if (error?.code === "42703") ({ data, error } = await query(COLUMNS));
+    if (error) {
+        console.error("Loading wild rescues failed:", error);
+        return [];
+    }
+    return data.map(toWildRescue);
+}
+
+// The monkey again after a change, as the app has them
+async function reloadMonkey(id) {
+    const { data, error } = await supabase.from("monkeys").select(monkeyColumns).eq("id", id).single();
+    if (error) throw saveProblem(error);
+    return toAppMonkey(data);
+}
+
+const wildProblem = (error, doing) => {
+    console.error(`${doing} failed:`, error);
+    if (["PGRST202", "42883"].includes(error?.code)) return new Error("Please run supabase/wild-status.sql first.");
+    if (error?.code === "42501") return new Error("The database didn't allow this. Are you still signed in as an editor?");
+    if (error?.code === "P0002") return new Error(error.message);
+    return saveProblem(error);
+};
+
+// Bring In (editors): a Wild monkey (a Bandit) to Sickbay for treatment, a
+// new trip → the monkey (In Sanctuary, in Sickbay)
+//   { date, reason (WILD_REASONS), condition (ARRIVAL_CONDITIONS), details }
+export async function bringInWild(id, { date, reason, condition, details = "" }) {
+    const { error } = await supabase.rpc("bring_in_wild", {
+        target: id,
+        arrived: date,
+        why: reason,
+        cond: condition || null,
+        notes: details.trim(),
+    });
+    if (error) throw wildProblem(error, "Bringing in");
+    return reloadMonkey(id);
+}
+
+// Back to Wild (editors): a Bandit back with their troop, the trip closed
+// → the monkey (Wild)
+export async function releaseWild(id, { date, details = "" }) {
+    const { error } = await supabase.rpc("release_wild", { target: id, released: date, notes: details.trim() });
+    if (error) throw wildProblem(error, "Releasing to Wild");
+    return reloadMonkey(id);
 }
 
 // ---- Meds & Sickbay: Vet Visits and Vasectomies (vet-visits.sql) ----

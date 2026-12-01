@@ -70,7 +70,7 @@ export default function MonkeyIntake() {
         let current = true;
         setState(null);
         loadIntake(year)
-            .then(({ monkeys, notes }) => current && setState({ lists: intakeReport(monkeys, year, notes) }))
+            .then(({ monkeys, notes, rescues }) => current && setState({ lists: intakeReport(monkeys, year, notes, rescues) }))
             .catch((error) => current && setState({ problem: error.message }));
         return () => {
             current = false;

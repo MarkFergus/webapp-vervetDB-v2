@@ -343,6 +343,25 @@ describe("an archived monkey's Full Profile", () => {
         await waitFor(() => expect(loadArchive).toHaveBeenCalledTimes(2));
     });
 
+    test("a missing Bandit: back to Wild (Restore) or Deceased; never Escaped, Released or the sanctuary", async () => {
+        const WANDA = archived({ id: 30, name: "Wanda", troop: "Bandits", status: "missing", statusOn: "2026-10-03" });
+        loadArchive.mockResolvedValue([WANDA]);
+        const back = { ...WANDA, status: "wild" };
+        saveStatus.mockResolvedValue(back);
+        const onRestored = vi.fn();
+        render(<AdminPage route="admin/archive/wanda-30" staff={ADMIN} onRestored={onRestored} />);
+        await userEvent.click(await screen.findByTitle("Status Update"));
+        const choices = within(screen.getByLabelText("New Status")).getAllByRole("option").map((o) => o.textContent);
+        expect(choices).toEqual(["Choose…", "Wild (Restore)", "Deceased"]);
+        await userEvent.selectOptions(screen.getByLabelText("New Status"), "wild");
+        expect(screen.getByLabelText("Date Seen Again")).toBeInTheDocument();
+        await userEvent.type(screen.getByLabelText("Status Details"), "Seen with the troop");
+        await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+        await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+        await waitFor(() => expect(saveStatus).toHaveBeenCalledWith(30, expect.objectContaining({ status: "wild" })));
+        await waitFor(() => expect(onRestored).toHaveBeenCalledWith(back));
+    });
+
     test("restored: back in the current records (onRestored)", async () => {
         loadArchive.mockResolvedValue([RUDI]);
         const back = { ...RUDI, status: "sanctuary" };

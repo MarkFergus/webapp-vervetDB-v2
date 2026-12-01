@@ -35,7 +35,8 @@ function StatusUpdate({ name, choices, home = null, lastSeen = null, onSave, onC
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState(null);
     const ready = Boolean(form.status && form.date && form.date <= todayText() && form.details.trim());
-    const restoring = form.status === "sanctuary";
+    // (back to the sanctuary, or a Bandit back to Wild)
+    const restoring = form.status === "sanctuary" || form.status === "wild";
     const change = (field, value) => {
         setForm((f) => ({ ...f, [field]: value }));
         setProblem(null);
@@ -73,7 +74,7 @@ function StatusUpdate({ name, choices, home = null, lastSeen = null, onSave, onC
                             {!form.status && <option value="">Choose…</option>}
                             {choices.map((status) => (
                                 <option key={status} value={status}>
-                                    {status === "sanctuary" ? "Sanctuary (Restore)" : STATUS_WORDS[status]}
+                                    {status === "sanctuary" ? "Sanctuary (Restore)" : status === "wild" ? "Wild (Restore)" : STATUS_WORDS[status]}
                                 </option>
                             ))}
                         </select>

@@ -47,16 +47,15 @@ function fakeDatabase(results) {
         select: (columns) => ({
             order: () => {
                 const answer = typeof results[table] === "function" ? results[table](columns) : results[table];
-                // (can be filtered further: .eq, the monkeys at the sanctuary)
+                // (can be filtered further: .in, the monkeys at the sanctuary
+                // and the Wild ones; .eq)
                 // (and fetched in batches: .range)
                 const range = () => answer;
-                return Object.assign(Promise.resolve(answer), {
-                    range,
-                    eq: (...filter) => {
-                        filters.push([table, ...filter]);
-                        return { range };
-                    },
-                });
+                const filtered = (...filter) => {
+                    filters.push([table, ...filter]);
+                    return { range };
+                };
+                return Object.assign(Promise.resolve(answer), { range, eq: filtered, in: filtered });
             },
         }),
     }));
@@ -127,9 +126,10 @@ test("loads troops (All Troops first), monkeys, sections and enclosures", async 
     ]);
     const [bobo, inC1] = data.monkeys;
     expect(bobo).toMatchObject({ troop: "H&B", introcage: null, introcageId: null, enclosure: "H&B" });
-    // Only the monkeys at the sanctuary (admins can read the archived ones
-    // too: they're only for the Monkey Archive)
-    expect(filters).toContainEqual(["monkeys", "status", "sanctuary"]);
+    // Only the monkeys at the sanctuary, and the Wild ones (the Bandits):
+    // admins can read the archived ones too, but they're only for the Monkey
+    // Archive
+    expect(filters).toContainEqual(["monkeys", "status", ["sanctuary", "wild"]]);
     // In an introcage: no troop, beside the H&B enclosure
     expect(inC1).toMatchObject({ name: "Aroha", troop: null, introcage: "H&B C1", introcageId: 41, enclosure: "H&B" });
 });

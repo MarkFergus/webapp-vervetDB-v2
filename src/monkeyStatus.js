@@ -8,6 +8,8 @@ import { slug } from "./photoUpload";
 
 export const STATUS_WORDS = {
     sanctuary: "Sanctuary",
+    // (the Bandits, living free around the sanctuary: wild-status.sql)
+    wild: "Wild",
     released: "Released",
     deceased: "Deceased",
     escaped: "Escaped",
@@ -20,12 +22,21 @@ export const ARCHIVE_STATUSES = ["deceased", "escaped", "missing"];
 // The Monkey Archive's filter pills, in order (after All)
 export const ARCHIVED = ["deceased", "escaped", "missing", "released"];
 
-export const isArchived = (monkey) => Boolean(monkey?.status) && monkey.status !== "sanctuary";
+// In the app's lists: at the sanctuary, or Wild (the Bandits); anything
+// else is in the Monkey Archive
+export const LIVE_STATUSES = ["sanctuary", "wild"];
+export const isArchived = (monkey) => Boolean(monkey?.status) && !LIVE_STATUSES.includes(monkey.status);
+
+// The Bandits: a wild troop. Wild, or In Sanctuary while being treated
+export const BANDITS_TROOP = "Bandits";
+export const isBandit = (monkey) => monkey?.troop === BANDITS_TROOP;
+export const isWild = (monkey) => monkey?.status === "wild";
 
 // The date box's label for each new status (Missing: the day it was last
 // seen, once the sanctuary's own checks are done)
 export const DATE_LABELS = {
     sanctuary: "Date Returned",
+    wild: "Date Seen Again",
     released: "Date Released",
     deceased: "Date of Death",
     escaped: "Date Escaped",
@@ -37,6 +48,7 @@ export const MAX_STATUS_DETAILS = 1000;
 // The details box's hint for each new status
 export const DETAILS_HINTS = {
     sanctuary: "Where and how they were found",
+    wild: "Where they were seen with the Bandits",
     released: "Where and how they were released",
     deceased: "e.g. found in the troop, or passed away in care",
     escaped: "When and how they got out, and where they were last seen",

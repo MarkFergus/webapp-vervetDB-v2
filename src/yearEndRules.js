@@ -11,7 +11,7 @@
 // Then the year's records (fun facts), the year in numbers, and thank you.
 // The light-hearted lines are the app's own (DEFAULT_LINES) until an admin
 // changes them (saved for that year).
-import { ARRIVAL_REASONS } from "./arrival";
+import { reasonWord } from "./arrival";
 import { ageInYears } from "./ages";
 import { VET_REASONS, vetName } from "./medsRules";
 import { fullName } from "./places";
@@ -215,12 +215,22 @@ export const isOrphanArrival = (monkey, babyCarePlaces = []) =>
 
 // The year's monkeys, by what happened to them
 export function yearGroups(facts, year) {
-    const { monkeys, integrations = [] } = facts;
+    const { monkeys, integrations = [], rescues = [] } = facts;
     const byId = new Map(monkeys.map((m) => [m.id, m]));
-    const arrivals = monkeys.filter((m) => inYear(m.arrivalDate, year) && m.arrivalReason !== "born_here").sort(byDate((m) => m.arrivalDate));
-    const orphans = arrivals.filter((m) => isOrphanArrival(m, facts.babyCarePlaces));
+    // The Bandits' trips (wild rescues): an arrival on the day they came in,
+    // a release on the day they went back, as any other monkey's (never an
+    // orphan arrival)
+    const trips = (dateOf, as) =>
+        rescues.filter((r) => inYear(dateOf(r), year) && byId.has(r.monkeyId)).map((r) => ({ ...byId.get(r.monkeyId), ...as(r), wild: true }));
+    const wildIn = trips((r) => r.arrivedOn, (r) => ({ arrivalDate: r.arrivedOn, arrivalReason: r.reason, arrivalPlaceId: null }));
+    // (released back to Wild: not an escape, e.g. joining the Bandits)
+    const wildOut = trips((r) => (r.endedAs === "escaped" ? null : r.releasedOn), (r) => ({ status: "released", statusOn: r.releasedOn }));
+    // (not a newcomer who joined the Bandits: not into our care)
+    const ownArrivals = monkeys.filter((m) => inYear(m.arrivalDate, year) && m.arrivalReason !== "born_here" && !m.joinedWild);
+    const arrivals = [...ownArrivals, ...wildIn].sort(byDate((m) => m.arrivalDate));
+    const orphans = ownArrivals.filter((m) => isOrphanArrival(m, facts.babyCarePlaces)).sort(byDate((m) => m.arrivalDate));
     const troopBabies = troopBabiesIn(monkeys, year);
-    const released = monkeys.filter((m) => m.status === "released" && inYear(m.statusOn, year)).sort(byDate((m) => m.statusOn));
+    const released = [...monkeys.filter((m) => m.status === "released" && inYear(m.statusOn, year)), ...wildOut].sort(byDate((m) => m.statusOn));
     // (completed ones only)
     const kept = integrations.filter((i) => i.status === "completed" && byId.has(i.monkeyId));
     const withMonkey = (list) => list.map((i) => ({ ...i, monkey: byId.get(i.monkeyId) }));
@@ -269,7 +279,7 @@ export function yearEndSlides(facts, year, settings = {}) {
             kicker: "Arrivals",
             title: `${plural(arrivals.length, "monkey")} came to us`,
             total: arrivals.length,
-            bars: tally(arrivals, (m) => ARRIVAL_REASONS[m.arrivalReason] ?? "Not recorded"),
+            bars: tally(arrivals, (m) => reasonWord(m.arrivalReason) || "Not recorded"),
             barsTitle: "Why they came",
             months,
             busiest,

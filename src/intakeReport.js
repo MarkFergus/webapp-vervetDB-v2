@@ -8,13 +8,17 @@
 //   Deceased Monkeys    died in the year
 //   Escaped or Missing  escaped, or last seen, in the year
 // Only each monkey's current status counts: one released and since brought
-// back isn't in Released.
+// back isn't in Released. A Wild monkey's (a Bandit's) trips in for
+// treatment and back out (wild rescues) are in Arrivals and Released too,
+// named "Crusty (Bandit)", however many there are. Bandits found dead or
+// missing in the wild, and newcomers who joined them, aren't in these
+// lists (not in our care): they're on Export Records' Bandits sheet.
 import { ordinal } from "./enclosures";
 import { ageFromBirthDate, ageInYears } from "./ages";
 import { fullName } from "./places";
 import { SPECIES } from "./species";
 import { STATUS_WORDS } from "./monkeyStatus";
-import { ARRIVAL_CONDITIONS, ARRIVAL_REASONS, NOT_APPLICABLE, isBornHere } from "./arrival";
+import { ARRIVAL_CONDITIONS, NOT_APPLICABLE, isBornHere, reasonWord } from "./arrival";
 
 // Each list's columns: key, label, and width (a share of the page; in Excel
 // about that many characters)
@@ -126,7 +130,21 @@ export function ageOn(monkey, dateText) {
 }
 
 // Oldest first, then by name
-const byDate = (dateOf) => (a, b) => dateOf(a).localeCompare(dateOf(b)) || a.name.localeCompare(b.name);
+const byDate = (dateOf, nameOf = (x) => x.name) => (a, b) => dateOf(a).localeCompare(dateOf(b)) || nameOf(a).localeCompare(nameOf(b));
+
+// A Bandit's trip, by name: "Crusty (Bandit)"
+export const banditName = (monkey) => `${monkey.name} (Bandit)`;
+
+// The wild rescues' trips in and out in a year → { arrived, released,
+// escaped } (a stay that ended in an escape, e.g. joining the Bandits)
+export function wildTrips(rescues, year) {
+    const out = rescues.filter((r) => inYear(r.releasedOn, year));
+    return {
+        arrived: rescues.filter((r) => inYear(r.arrivedOn, year)),
+        released: out.filter((r) => r.endedAs !== "escaped"),
+        escaped: out.filter((r) => r.endedAs === "escaped"),
+    };
+}
 
 const numbered = (rows) => rows.map((row, i) => ({ no: String(i + 1), ...row }));
 
@@ -134,45 +152,66 @@ const numbered = (rows) => rows.map((row, i) => ({ no: String(i + 1), ...row }))
 // name, … }] }], every value as text.
 //   monkeys: every monkey that arrived or changed status that year (with
 //   statusOn / statusDetails); notes: { monkeyId: arrival info }
-export function intakeReport(monkeys, year, notes = {}) {
+//   rescues: the wild rescues in or out that year (loadWildRescues)
+export function intakeReport(monkeys, year, notes = {}, rescues = []) {
+    // (not a Bandit found dead or missing in the wild: not in our care)
+    const inCare = (m) => m.statusFrom !== "wild";
     const statusIn = (status) =>
-        monkeys.filter((m) => m.status === status && inYear(m.statusOn, year)).sort(byDate((m) => m.statusOn));
+        monkeys.filter((m) => m.status === status && inYear(m.statusOn, year) && inCare(m)).sort(byDate((m) => m.statusOn));
     const common = (m, dateText) => ({
         date: longDate(asDate(dateText)),
         name: m.name,
         sex: sexText(m.sex),
         species: speciesText(m.species),
     });
+    const { arrived, released, escaped } = wildTrips(rescues, year);
     const rows = {
-        arrivals: monkeys
-            .filter((m) => inYear(m.arrivalDate, year))
-            .sort(byDate((m) => m.arrivalDate))
-            .map((m) => ({
-                ...common(m, m.arrivalDate),
-                age: ageOn(m, m.arrivalDate),
-                reason: ARRIVAL_REASONS[m.arrivalReason] ?? "",
-                condition: isBornHere(m.arrivalReason) ? NOT_APPLICABLE : (ARRIVAL_CONDITIONS[m.arrivalCondition] ?? ""),
-                notes: notes[m.id]?.trim() ?? "",
+        arrivals: [
+            // (not a newcomer who joined the Bandits: not into our care)
+            ...monkeys
+                .filter((m) => inYear(m.arrivalDate, year) && !m.joinedWild)
+                .map((m) => ({ m, date: m.arrivalDate, reason: m.arrivalReason, condition: m.arrivalCondition, notes: notes[m.id] })),
+            ...arrived.map((r) => ({ m: r.monkey, date: r.arrivedOn, reason: r.reason, condition: r.condition, notes: r.details, wild: true })),
+        ]
+            .sort(byDate((a) => a.date, (a) => a.m.name))
+            .map(({ m, date, reason, condition, notes: text, wild }) => ({
+                ...common(m, date),
+                name: wild ? banditName(m) : m.name,
+                age: ageOn(m, date),
+                reason: reasonWord(reason),
+                condition: isBornHere(reason) ? NOT_APPLICABLE : (ARRIVAL_CONDITIONS[condition] ?? ""),
+                notes: text?.trim() ?? "",
                 status: STATUS_WORDS[m.status] ?? "",
             })),
-        released: statusIn("released").map((m) => ({
-            ...common(m, m.statusOn),
-            age: ageOn(m, m.statusOn),
-            notes: m.statusDetails?.trim() ?? "",
-        })),
+        released: [
+            ...statusIn("released").map((m) => ({ m, date: m.statusOn, notes: m.statusDetails })),
+            ...released.map((r) => ({ m: r.monkey, date: r.releasedOn, notes: r.releaseDetails, wild: true })),
+        ]
+            .sort(byDate((a) => a.date, (a) => a.m.name))
+            .map(({ m, date, notes: text, wild }) => ({
+                ...common(m, date),
+                name: wild ? banditName(m) : m.name,
+                age: ageOn(m, date),
+                notes: text?.trim() ?? "",
+            })),
         deceased: statusIn("deceased").map((m) => ({
             ...common(m, m.statusOn),
             troop: m.troop ? fullName(m.troop) : "",
             notes: m.statusDetails?.trim() ?? "",
         })),
-        gone: monkeys
-            .filter((m) => (m.status === "escaped" || m.status === "missing") && inYear(m.statusOn, year))
-            .sort(byDate((m) => m.statusOn))
-            .map((m) => ({
-                ...common(m, m.statusOn),
+        gone: [
+            ...monkeys
+                .filter((m) => (m.status === "escaped" || m.status === "missing") && inYear(m.statusOn, year) && inCare(m))
+                .map((m) => ({ m, date: m.statusOn, status: m.status, notes: m.statusDetails })),
+            ...escaped.map((r) => ({ m: r.monkey, date: r.releasedOn, status: "escaped", notes: r.releaseDetails, wild: true })),
+        ]
+            .sort(byDate((a) => a.date, (a) => a.m.name))
+            .map(({ m, date, status, notes: text, wild }) => ({
+                ...common(m, date),
+                name: wild ? banditName(m) : m.name,
                 troop: m.troop ? fullName(m.troop) : "",
-                reason: STATUS_WORDS[m.status],
-                notes: m.statusDetails?.trim() ?? "",
+                reason: STATUS_WORDS[status],
+                notes: text?.trim() ?? "",
             })),
     };
     return INTAKE_LISTS.map((list) => ({ ...list, rows: numbered(rows[list.id]) }));

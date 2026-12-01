@@ -9,8 +9,8 @@ import {
     IconSearchOff,
     IconX,
 } from "@tabler/icons-react";
-import { BUILT_IN_DATA, loadCurrentInjuries, loadMonitoringFor, saveRelease, saveStatus, saveWhereabouts, troopHome } from "./monkeyData";
-import { ARCHIVE_ROUTE, archivePageHash, archivedIdFromRoute, isArchived } from "./monkeyStatus";
+import { BUILT_IN_DATA, bringInWild, loadCurrentInjuries, loadMonitoringFor, releaseWild, saveRelease, saveStatus, saveWhereabouts, troopHome } from "./monkeyData";
+import { ARCHIVE_ROUTE, archivePageHash, archivedIdFromRoute, isArchived, isBandit, isWild } from "./monkeyStatus";
 import { OpenMonkeyContext } from "./openMonkey";
 import { monitoringNotes } from "./monitoringNotes";
 import MonkeyCard from "./MonkeyCard";
@@ -631,13 +631,29 @@ function ShowPage({
         setSelectedMonkey(saved);
         setModalList((list) => list && list.map((m) => (m.id === saved.id ? saved : m)));
     }
-    // Released: kept on file but gone from the app, so the pop-up closes
+    // Released: kept on file but gone from the app, so the pop-up closes. A
+    // Bandit goes back to Wild: still in the app, the pop-up stays open
     async function handleRelease(monkey, details) {
+        if (isBandit(monkey)) {
+            showChanged(await releaseWild(monkey.id, details));
+            return;
+        }
         await saveRelease(monkey.id, details);
         onMonkeyDeleted(monkey.id);
         setIsModalOpen(false);
         leaveAddress();
         setSelectedMonkey(null);
+    }
+    // Bring In (a Wild Bandit): In Sanctuary, in Sickbay; the pop-up stays open
+    async function handleBringIn(monkey, details) {
+        showChanged(await bringInWild(monkey.id, details));
+    }
+    // A monkey changed in the pop-up: the list, the address and the pop-up
+    function showChanged(saved) {
+        onMonkeySaved(saved);
+        showInAddress(saved);
+        setSelectedMonkey(saved);
+        setModalList((list) => list && list.map((m) => (m.id === saved.id ? saved : m)));
     }
     // Status Update (admins): gone from the current records too, so the
     // pop-up closes. From its page (View Card): on to its archived page.
@@ -964,14 +980,17 @@ function ShowPage({
                     // Released: new arrivals only (living in a care unit), once the
                     // database has a status; not Baby Care's babies (they stay at
                     // the sanctuary: only Sickbay's and Quarantine's are released)
+                    // (and a Bandit in care: back to Wild)
                     onRelease={
                         canEdit &&
                         selectedMonkey?.status !== undefined &&
-                        isNewArrival(selectedMonkey) &&
-                        !inBabyCare(selectedMonkey)
+                        ((isNewArrival(selectedMonkey) && !inBabyCare(selectedMonkey)) ||
+                            (isBandit(selectedMonkey) && selectedMonkey.status === "sanctuary"))
                             ? handleRelease
                             : undefined
                     }
+                    // Bring In: a Wild Bandit, for treatment
+                    onBringIn={canEdit && isBandit(selectedMonkey) && isWild(selectedMonkey) ? handleBringIn : undefined}
                     // (only once the database has Sickbay)
                     onWhereabouts={canEdit && selectedMonkey?.inSickbay !== undefined ? handleWhereabouts : undefined}
                     // (only once the database has stays: introcage-stays.sql)

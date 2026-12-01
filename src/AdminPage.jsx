@@ -12,7 +12,7 @@ import MonkeyIntake from "./MonkeyIntake";
 import ExportRecords from "./ExportRecords";
 // (only loaded when it's opened)
 const YearEndPresentation = lazy(() => import("./YearEndPresentation"));
-import { ARCHIVE_ROUTE, STATUS_WORDS, archiveIdFromRoute } from "./monkeyStatus";
+import { ARCHIVE_ROUTE, STATUS_WORDS, archiveIdFromRoute, isBandit } from "./monkeyStatus";
 import "./ConfirmBubble.css";
 import "./AdminPage.css";
 
@@ -287,7 +287,15 @@ function ArchivedMonkey({ archive, id, staff, onRestored, inert, places, onEdit,
     const back = { href: `#${ARCHIVE_ROUTE}`, label: "Monkey Archive" };
     if (archive.list === null) return <p className="Admin-note">Loading…</p>;
     const monkey = Array.isArray(archive.list) ? (archive.list.find((m) => m.id === id) ?? null) : null;
-    const choices = monkey ? Object.keys(STATUS_WORDS).filter((s) => s !== monkey.status) : [];
+    // A Bandit: back to Wild (not the sanctuary), Deceased or Missing (never
+    // Escaped or Released: nothing to escape from, already wild); anyone
+    // else: not Wild
+    const bandit = isBandit(monkey);
+    const choices = monkey
+        ? Object.keys(STATUS_WORDS).filter(
+              (s) => s !== monkey.status && (bandit ? ["wild", "deceased", "missing"].includes(s) : s !== "wild")
+          )
+        : [];
     return (
         <MonkeyPage
             // (a new status: its page again, with its new Status record)

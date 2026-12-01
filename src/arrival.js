@@ -9,6 +9,14 @@ export const ARRIVAL_REASONS = {
     born_here: "Born Here",
 };
 
+// Why a Wild monkey (a Bandit) was brought in (wild-status.sql)
+export const WILD_REASONS = {
+    injured: "Injured",
+    vasectomy: "Vasectomy",
+};
+// Any arrival's reason in words (a monkey's, or a wild rescue's)
+export const reasonWord = (reason) => ARRIVAL_REASONS[reason] ?? WILD_REASONS[reason] ?? "";
+
 // The condition they arrived in, Condition Received (arrival-condition.sql)
 export const ARRIVAL_CONDITIONS = {
     healthy: "Healthy",
