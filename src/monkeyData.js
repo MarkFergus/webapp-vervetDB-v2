@@ -250,6 +250,8 @@ export function toDatabaseRow(monkey, troopIds) {
 
 // How many of each size of bowl a troop gets (0: none)
 const troopBowls = (row) => ({ small: row.bowls_small ?? 0, medium: row.bowls_medium ?? 0, large: row.bowls_large ?? 0 });
+// A troop enclosure's water bowls by size (0: none)
+const waterBowls = (row) => ({ small: row.water_bowls_small ?? 0, large: row.water_bowls_large ?? 0 });
 
 // A database enclosure → the site's shape (see enclosuresArr.js)
 function toAppEnclosure(row, sectionNames) {
@@ -270,6 +272,8 @@ function toAppEnclosure(row, sectionNames) {
     };
     // A troop's PM bowls by size, once troop-bowls.sql has run
     if ("bowls_small" in row) enclosure.bowls = troopBowls(row);
+    // Its water bowls by size, once water-bowls.sql has run
+    if ("water_bowls_small" in row) enclosure.waterBowls = waterBowls(row);
     // Introcages and areas, once introcage-fields.sql has run (until then
     // the form leaves these out)
     if ((row.type === "introcage" || row.type === "area") && "troop_door" in row) {
@@ -835,7 +839,8 @@ export async function deleteMonkey(id) {
 
 // Saves an enclosure's details. changes: any of { description, features,
 // size (square metres, or null), established ("2014-03" or null), photos,
-// troopDoor, plateSlot, sleepingPerches (introcages) }.
+// troopDoor, plateSlot, sleepingPerches (introcages), bowls, waterBowls
+// ({ small, large }: troops) }.
 // Returns the enclosure with them.
 export async function saveEnclosure(enclosure, changes) {
     const row = {};
@@ -850,6 +855,10 @@ export async function saveEnclosure(enclosure, changes) {
         row.bowls_small = changes.bowls.small;
         row.bowls_medium = changes.bowls.medium;
         row.bowls_large = changes.bowls.large;
+    }
+    if ("waterBowls" in changes) {
+        row.water_bowls_small = changes.waterBowls.small;
+        row.water_bowls_large = changes.waterBowls.large;
     }
     // stored as the 1st of the month
     if ("established" in changes) row.established = changes.established ? `${changes.established}-01` : null;
@@ -870,6 +879,7 @@ export async function saveEnclosure(enclosure, changes) {
         size: data.size == null ? null : Number(data.size),
         established: data.established ? data.established.slice(0, 7) : null,
         ...("bowls_small" in data && { bowls: troopBowls(data) }),
+        ...("water_bowls_small" in data && { waterBowls: waterBowls(data) }),
         photos: data.photos ?? enclosure.photos,
         ...("troop_door" in data && introcageDetails(data)),
     };

@@ -254,6 +254,50 @@ describe("editing an enclosure", () => {
         expect(screen.queryByRole("combobox", { name: "Sleeping Perches" })).toBeNull();
     });
 
+    test("a troop's water bowls: shown in About, changed in Edit (blank = none)", async () => {
+        const withBowls = BUILT_IN_DATA.enclosures.map((e) => (e.id === ROBERT.id ? { ...e, waterBowls: { small: 5, large: 3 } } : e));
+        const { user } = setup({ startingEnclosures: withBowls });
+        await screen.findByRole("heading", { level: 1, name: "Robert" });
+        expect(screen.getByText("Water Bowls").closest("div")).toHaveTextContent("5 small, 3 large");
+        await user.click(await screen.findByRole("button", { name: "Edit" }));
+        const form = within(screen.getByRole("dialog", { name: "Edit Robert" }));
+        expect(form.getByRole("textbox", { name: "Small water bowls" })).toHaveValue("5");
+        await user.clear(form.getByRole("textbox", { name: "Small water bowls" }));
+        await user.type(form.getByRole("textbox", { name: "Small water bowls" }), "six");
+        await user.click(form.getByRole("button", { name: "Save" }));
+        expect(form.getByRole("alert")).toHaveTextContent("Water bowls should be whole numbers");
+        expect(saved.updates).toHaveLength(0);
+        await user.clear(form.getByRole("textbox", { name: "Small water bowls" }));
+        await user.type(form.getByRole("textbox", { name: "Small water bowls" }), "6");
+        await user.clear(form.getByRole("textbox", { name: "Large water bowls" }));
+        await user.click(form.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(saved.updates).toHaveLength(1));
+        expect(saved.updates[0].row).toMatchObject({ water_bowls_small: 6, water_bowls_large: 0 });
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Robert" })).toBeNull());
+        expect(screen.getByText("Water Bowls").closest("div")).toHaveTextContent("6 small");
+    });
+
+    test("water bowls: none entered says Not recorded; before water-bowls.sql (or an introcage) there's no row or boxes", async () => {
+        const none = BUILT_IN_DATA.enclosures.map((e) => (e.id === ROBERT.id ? { ...e, waterBowls: { small: 0, large: 0 } } : e));
+        const { user } = setup({ startingEnclosures: none });
+        await screen.findByRole("heading", { level: 1, name: "Robert" });
+        expect(screen.getByText("Water Bowls").closest("div")).toHaveTextContent("Not recorded");
+        await user.click(await screen.findByRole("button", { name: "Edit" }));
+        expect(screen.getByRole("textbox", { name: "Small water bowls" })).toHaveValue("");
+    });
+
+    test("before water-bowls.sql has run: no Water Bowls row, and nothing saved for them", async () => {
+        const { user } = setup();
+        await screen.findByRole("heading", { level: 1, name: "Robert" });
+        expect(screen.queryByText("Water Bowls")).toBeNull();
+        await user.click(await screen.findByRole("button", { name: "Edit" }));
+        const form = within(screen.getByRole("dialog", { name: "Edit Robert" }));
+        expect(form.queryByRole("textbox", { name: "Small water bowls" })).toBeNull();
+        await user.click(form.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(saved.updates).toHaveLength(1));
+        expect(saved.updates[0].row).not.toHaveProperty("water_bowls_small");
+    });
+
     test("before introcage-fields.sql has run, the form leaves them out", async () => {
         const without = BUILT_IN_DATA.enclosures.map((e) => {
             if (e.id !== ROBERT_B1.id) return e;

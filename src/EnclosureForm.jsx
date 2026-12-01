@@ -57,6 +57,7 @@ function EnclosureForm({ enclosure, onClose, onSaved, noSize = false, noTroopDoo
     // (an introcage's, not a care unit's area's; only once the database has
     // them: see introcage-fields.sql)
     const hasIntrocageDetails = enclosure.type === "introcage" && "troopDoor" in enclosure;
+    const hasWaterBowls = enclosure.type === "troop" && Boolean(enclosure.waterBowls);
     const [year, month] = enclosure.established ? enclosure.established.split("-") : ["", ""];
     const [initial] = useState({
         description: enclosure.description ?? "",
@@ -65,6 +66,11 @@ function EnclosureForm({ enclosure, onClose, onSaved, noSize = false, noTroopDoo
         year,
         month,
         photos: enclosure.photos ?? [],
+        // (a troop's water bowls, once water-bowls.sql has run)
+        ...(hasWaterBowls && {
+            waterSmall: enclosure.waterBowls.small ? String(enclosure.waterBowls.small) : "",
+            waterLarge: enclosure.waterBowls.large ? String(enclosure.waterBowls.large) : "",
+        }),
         ...(hasIntrocageDetails && {
             troopDoor: toYesNo(enclosure.troopDoor),
             plateSlot: toYesNo(enclosure.plateSlot),
@@ -100,6 +106,9 @@ function EnclosureForm({ enclosure, onClose, onSaved, noSize = false, noTroopDoo
     const sizeText = form.size.replace(/[\s,]/g, "");
     const size = sizeText === "" ? null : Number(sizeText);
     const badSize = size !== null && !(/^\d+$/.test(sizeText) && size > 0 && size < 1e9);
+    // Water bowls: a whole number from 0 to 200, or blank (none)
+    const bowlCount = (text) => (text.trim() === "" ? 0 : /^\d+$/.test(text.trim()) ? Number(text.trim()) : NaN);
+    const badBowls = hasWaterBowls && [form.waterSmall, form.waterLarge].some((t) => !(bowlCount(t) <= 200));
 
     async function handleSave(event) {
         event.preventDefault();
@@ -111,6 +120,10 @@ function EnclosureForm({ enclosure, onClose, onSaved, noSize = false, noTroopDoo
             setProblem("Size should be a whole number of square metres, e.g. 600, or left blank.");
             return;
         }
+        if (badBowls) {
+            setProblem("Water bowls should be whole numbers, e.g. 6, or left blank for none.");
+            return;
+        }
         setBusy(true);
         setProblem(null);
         const changes = { features: form.features.trim(), size, photos: form.photos };
@@ -118,6 +131,7 @@ function EnclosureForm({ enclosure, onClose, onSaved, noSize = false, noTroopDoo
             changes.description = form.description.trim();
             changes.established = form.year ? `${form.year}-${form.month}` : null;
         }
+        if (hasWaterBowls) changes.waterBowls = { small: bowlCount(form.waterSmall), large: bowlCount(form.waterLarge) };
         if (hasIntrocageDetails) {
             changes.troopDoor = fromYesNo(form.troopDoor);
             changes.plateSlot = fromYesNo(form.plateSlot);
@@ -261,6 +275,30 @@ function EnclosureForm({ enclosure, onClose, onSaved, noSize = false, noTroopDoo
                             </label>
                         )}
                     </div>
+                    {/* A troop's water bowls: how many small and large */}
+                    {hasWaterBowls && (
+                        <div className="MonkeyForm-row">
+                            <fieldset className="EnclosureForm-date">
+                                <legend>Water Bowls</legend>
+                                <input
+                                    inputMode="numeric"
+                                    value={form.waterSmall}
+                                    onChange={set("waterSmall")}
+                                    placeholder="Small"
+                                    aria-label="Small water bowls"
+                                    aria-invalid={!(bowlCount(form.waterSmall) <= 200)}
+                                />
+                                <input
+                                    inputMode="numeric"
+                                    value={form.waterLarge}
+                                    onChange={set("waterLarge")}
+                                    placeholder="Large"
+                                    aria-label="Large water bowls"
+                                    aria-invalid={!(bowlCount(form.waterLarge) <= 200)}
+                                />
+                            </fieldset>
+                        </div>
+                    )}
                     {hasIntrocageDetails && (
                         <div className="MonkeyForm-row">
                             {!noTroopDoor && <YesNoField label="Troop Door" value={form.troopDoor} onChange={set("troopDoor")} />}

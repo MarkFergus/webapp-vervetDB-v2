@@ -4,6 +4,7 @@ import {
     IconArrowLeft,
     IconBed,
     IconBowl,
+    IconDroplet,
     IconCalendar,
     IconDoor,
     IconHome,
@@ -22,6 +23,7 @@ import {
 import MonkeyRow, { MonkeyListHeader } from "./MonkeyRow";
 import SanctuaryMap from "./SanctuaryMap";
 import EnclosureForm from "./EnclosureForm";
+import { bowlsText } from "./feeding";
 import MaintenanceLog from "./MaintenanceLog";
 import { isPlaceholderPhoto, thumbUrl } from "./photoPaths";
 import { fallbackTo } from "./photoFallback";
@@ -667,6 +669,13 @@ function EnclosureRecord({ enclosure, enclosures, monkeys, onOpenMonkey, editing
         !isIntrocage && { icon: IconCalendar, label: "Established", value: established },
         // (not for a care unit, or a block: its introcages have sizes)
         !noSize && { icon: IconRuler2, label: "Size", value: sizeText(enclosure.size) },
+        // (a troop's, once water-bowls.sql has run: "6 small, 3 large")
+        enclosure.type === "troop" &&
+            enclosure.waterBowls && {
+                icon: IconDroplet,
+                label: "Water Bowls",
+                value: bowlsText(enclosure.waterBowls) ?? <span className="Enclosures-unset">Not recorded</span>,
+            },
         // (an introcage's: not a care unit's area, like Dreamland)
         ...(isIntrocage && enclosure.type === "introcage"
             ? [
