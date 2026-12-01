@@ -97,19 +97,13 @@ export function matchesSearch(monkey, text) {
 const dayText = (date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
-// Completed or cancelled ones stay on Reports' Enter for the rest of that
-// week and this many more, so a late report can still go in
-export const ENDED_WEEKS = 4;
-
-// A report's starting dates on Reports' Enter (completed ones too:
-// follow-up reports): To yesterday (a report's on the days gone by), or the
-// day it was cancelled (cancelledOn); From the day after their last report;
-// neither before the day it started, nor From after To
-export function ongoingRow(latestTo, startedOn, today = new Date(), cancelledOn = null) {
-    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-    const last = cancelledOn && cancelledOn < dayText(yesterday) ? cancelledOn : dayText(yesterday);
-    const from = [startedOn, [reportFrom(latestTo, startedOn, today), last].sort()[0]].sort().at(-1);
-    return { from, to: [from, last].sort().at(-1), report: "" };
+// A report's starting dates on Reports' Enter: To yesterday (a report's on
+// the days gone by), From the day after their last report; neither before
+// the day it started, nor From after To
+export function ongoingRow(latestTo, startedOn, today = new Date()) {
+    const yesterday = dayText(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1));
+    const from = [startedOn, [reportFrom(latestTo, startedOn, today), yesterday].sort()[0]].sort().at(-1);
+    return { from, to: [from, yesterday].sort().at(-1), report: "" };
 }
 
 // A new report's From: the day after its last report ended, else the day its

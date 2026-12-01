@@ -424,3 +424,31 @@
 .IntegrationPage-more {
     align-self: flex-start;
 }
+
+/* Status Update: "All integration reports are entered" (needed to Confirm),
+   with the last report's date under it */
+.IntegrationPage-allIn {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.IntegrationPage-allIn input {
+    width: 18px;
+    height: 18px;
+    margin: 2px 0 0;
+    flex: none;
+    accent-color: var(--green);
+}
+
+.IntegrationPage-allIn small {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-2);
+}

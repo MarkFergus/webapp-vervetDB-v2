@@ -11,7 +11,7 @@ import {
 } from "./monkeyData";
 import { summaryDate } from "./feeding";
 import { fullName } from "./places";
-import { addDays, dayText, mondayOf } from "./babyRecords";
+import { dayText } from "./babyRecords";
 import { monthsBefore } from "./ShowOlder";
 import {
     INTEGRATION_KINDS,
@@ -25,7 +25,6 @@ import {
     integrationChoices,
     isCurrent,
     integrationPlace,
-    ENDED_WEEKS,
     matchesSearch,
     ongoingRow,
     statusRecord,
@@ -210,12 +209,12 @@ function ReportsView({ monkeys }) {
     );
 }
 
-// Enter: a report for each monkey being integrated, then Save All. Those
-// completed or cancelled stay for the rest of that week (Monday to Sunday)
-// and ENDED_WEEKS more, for late and follow-up reports: dated as the ongoing
-// ones are.
+// Enter: a report for each monkey being integrated (Active), then Save All.
+// On Hold, Completed and Cancelled ones leave straight away: a status is only
+// changed once all its reports are in (the Status Update asks).
 function ReportsEnter({ monkeys, canEnter = true }) {
-    const { list } = useIntegrations(addDays(mondayOf(dayText(new Date())), -7 * ENDED_WEEKS));
+    const { list: loaded } = useIntegrations();
+    const list = useMemo(() => (Array.isArray(loaded) ? loaded.filter((i) => i.status === "active") : loaded), [loaded]);
     const ready = Array.isArray(list);
     // Each one's latest report end ({ monkeyId: date }), for From
     const [latest, setLatest] = useState(null);
@@ -226,13 +225,12 @@ function ReportsEnter({ monkeys, canEnter = true }) {
     const [status, setStatus] = useState(null);
     const ids = useMemo(() => (ready ? list.map((i) => i.monkeyId) : []), [ready, list]);
 
-    // Starting values (completed ones too: follow-up reports): From the day
-    // after its last report (or the day it started), To yesterday; cancelled
-    // ones To the day they were cancelled (ongoingRow)
+    // Starting values: From the day after its last report (or the day it
+    // started), To yesterday (ongoingRow)
     const startRows = useCallback(
         (dates) =>
             Object.fromEntries(
-                list.map((i) => [i.monkeyId, ongoingRow(dates[i.monkeyId], i.startedOn, new Date(), i.status === "cancelled" ? i.endedOn : null)])
+                list.map((i) => [i.monkeyId, ongoingRow(dates[i.monkeyId], i.startedOn)])
             ),
         [list]
     );
@@ -560,12 +558,25 @@ function StatusDialog({ integration, monkey, onSave, onCancel }) {
     const [checking, setChecking] = useState(false);
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState(null);
+    // All its reports in? (asked before any status change) and its last
+    // report's end, to help: undefined (loading), null (none) or a date
+    const [allIn, setAllIn] = useState(false);
+    const [lastReport, setLastReport] = useState(undefined);
+    useEffect(() => {
+        let current = true;
+        loadLatestReportDates([monkey.id])
+            .then((dates) => current && setLastReport(dates[monkey.id] ?? null))
+            .catch(() => current && setLastReport(undefined));
+        return () => {
+            current = false;
+        };
+    }, [monkey.id]);
     useDialog(true, cancelRef, { onClose: busy ? () => {} : onCancel });
     const word = INTEGRATION_STATUSES[status];
     const tooEarly = Boolean(date) && date < integration.startedOn;
     const withNotes = NOTE_STATUSES.includes(status);
     const notesNeeded = NOTES_REQUIRED.includes(status);
-    const ready = Boolean(status && date && !tooEarly && date <= dayText(new Date()) && (!notesNeeded || notes.trim()));
+    const ready = Boolean(status && date && !tooEarly && date <= dayText(new Date()) && (!notesNeeded || notes.trim()) && allIn);
 
     async function save() {
         setBusy(true);
@@ -642,6 +653,20 @@ function StatusDialog({ integration, monkey, onSave, onCancel }) {
                                 />
                             </label>
                         )}
+                        {/* Reports first: a status changes once they're all in */}
+                        <label className="IntegrationPage-allIn">
+                            <input type="checkbox" checked={allIn} onChange={(e) => setAllIn(e.target.checked)} />
+                            <span>
+                                All integration reports are entered
+                                <small>
+                                    {lastReport === undefined
+                                        ? "Enter any missing ones in Reports first."
+                                        : lastReport
+                                          ? `Last report to ${longDate(lastReport)}. Enter any missing ones in Reports first.`
+                                          : "No reports yet. Enter any missing ones in Reports first."}
+                                </small>
+                            </span>
+                        </label>
                     </>
                 )}
                 {problem && (

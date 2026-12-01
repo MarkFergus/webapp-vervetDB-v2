@@ -159,6 +159,11 @@ describe("Current Integrations", () => {
         expect(within(dialog).getByRole("button", { name: "Confirm" })).toBeDisabled();
         await user.selectOptions(select, "on_hold");
         await user.type(within(dialog).getByLabelText("Notes"), "Rudi is unwell");
+        // (all its reports in first: asked, with the last one's date)
+        expect(within(dialog).getByRole("button", { name: "Confirm" })).toBeDisabled();
+        const allIn = within(dialog).getByRole("checkbox", { name: /All integration reports are entered/ });
+        expect(allIn.closest("label")).toHaveTextContent("No reports yet. Enter any missing ones in Reports first.");
+        await user.click(allIn);
         // (its date: today to start with, labelled by the status)
         const date = within(dialog).getByLabelText("Date On Hold");
         expect(date).toHaveValue(today());
@@ -182,6 +187,7 @@ describe("Current Integrations", () => {
         const { user } = open("records/integration/current");
         await user.click(await screen.findByRole("button", { name: "Update, Poppy" }));
         await user.selectOptions(screen.getByLabelText("New Status"), "on_hold");
+        await user.click(screen.getByRole("checkbox", { name: /All integration reports are entered/ }));
         const date = screen.getByLabelText("Date On Hold");
         await user.clear(date);
         await user.type(date, "2026-10-26");
@@ -206,11 +212,14 @@ describe("Current Integrations", () => {
         const { user } = open("records/integration/current");
         await user.click(await screen.findByRole("button", { name: "Update, Poppy" }));
         await user.selectOptions(screen.getByLabelText("New Status"), "active");
+        await user.click(screen.getByRole("checkbox", { name: /All integration reports are entered/ }));
         expect(screen.queryByLabelText("Notes (optional)")).toBeNull();
         await user.click(screen.getByRole("button", { name: "Confirm" }));
         expect(screen.getByRole("dialog")).toHaveTextContent(`Adds "Integration resumed" to Poppy's Rehabilitation records.`);
         await user.click(screen.getByRole("button", { name: "Back" }));
         await user.selectOptions(screen.getByLabelText("New Status"), "completed");
+        // (still ticked after Back)
+        expect(screen.getByRole("checkbox", { name: /All integration reports are entered/ })).toBeChecked();
         await user.click(screen.getByRole("button", { name: "Confirm" }));
         await user.click(screen.getByRole("button", { name: "Confirm" }));
         await waitFor(() => expect(addIntegrationReports).toHaveBeenCalledTimes(1));
@@ -224,6 +233,7 @@ describe("Current Integrations", () => {
         const { user } = open("records/integration/current");
         await user.click(await screen.findByRole("button", { name: "Update, Poppy" }));
         await user.selectOptions(screen.getByLabelText("New Status"), "on_hold");
+        await user.click(screen.getByRole("checkbox", { name: /All integration reports are entered/ }));
         await user.type(screen.getByLabelText("Notes"), "Rudi is unwell");
         await user.click(screen.getByRole("button", { name: "Confirm" }));
         await user.click(screen.getByRole("button", { name: "Confirm" }));
@@ -237,6 +247,7 @@ describe("Current Integrations", () => {
         const { user } = open("records/integration/current");
         await user.click(await screen.findByRole("button", { name: "Update, Poppy" }));
         await user.selectOptions(screen.getByLabelText("New Status"), "cancelled");
+        await user.click(screen.getByRole("checkbox", { name: /All integration reports are entered/ }));
         await user.type(screen.getByLabelText("Notes"), "Not getting on");
         await user.click(screen.getByRole("button", { name: "Confirm" }));
         const ask = screen.getByRole("dialog", { name: "Mark Poppy's integration as Cancelled?" });
@@ -257,6 +268,7 @@ describe("Current Integrations", () => {
         const { user } = open("records/integration/current");
         await user.click(await screen.findByRole("button", { name: "Update, Poppy" }));
         await user.selectOptions(screen.getByLabelText("New Status"), "completed");
+        await user.click(screen.getByRole("checkbox", { name: /All integration reports are entered/ }));
         const date = screen.getByLabelText("Date Completed");
         await user.clear(date);
         await user.type(date, "2026-10-19");
@@ -273,6 +285,7 @@ describe("Current Integrations", () => {
         expect(screen.queryByRole("dialog")).toBeNull();
         await user.click(screen.getByRole("button", { name: "Update, Poppy" }));
         await user.selectOptions(screen.getByLabelText("New Status"), "completed");
+        await user.click(screen.getByRole("checkbox", { name: /All integration reports are entered/ }));
         await user.click(screen.getByRole("button", { name: "Confirm" }));
         await user.click(screen.getByRole("button", { name: "Confirm" }));
         expect(await screen.findByRole("alert")).toHaveTextContent("No connection.");
@@ -287,9 +300,15 @@ test("ongoing rows: To yesterday, From after the last report; never From after T
     expect(ongoingRow("2026-11-25", "2026-10-01", thu)).toMatchObject({ from: "2026-11-25", to: "2026-11-25" });
     // (started today: today)
     expect(ongoingRow(null, "2026-11-26", thu)).toMatchObject({ from: "2026-11-26", to: "2026-11-26" });
-    // (cancelled: To the day it was cancelled; From no later)
-    expect(ongoingRow("2026-11-15", "2026-10-01", thu, "2026-11-20")).toMatchObject({ from: "2026-11-16", to: "2026-11-20" });
-    expect(ongoingRow("2026-11-22", "2026-10-01", thu, "2026-11-20")).toMatchObject({ from: "2026-11-20", to: "2026-11-20" });
+});
+
+test("Status Update: the last report's date shown under All integration reports are entered", async () => {
+    loadIntegrations.mockResolvedValue([active(10, 1, "2026-10-20")]);
+    loadLatestReportDates.mockResolvedValue({ 1: "2026-11-15" });
+    const { user } = open("records/integration/current");
+    await user.click(await screen.findByRole("button", { name: "Update, Poppy" }));
+    const allIn = await screen.findByRole("checkbox", { name: /All integration reports are entered/ });
+    await waitFor(() => expect(allIn.closest("label")).toHaveTextContent("Last report to 15th Nov 2026."));
 });
 
 test("a Status Update's own entry isn't a report (the next From skips it)", () => {
@@ -342,22 +361,17 @@ describe("Reports", () => {
         expect(addIntegrationReports).not.toHaveBeenCalled();
     });
 
-    test("one completed: still there for that week and 4 more (follow-up reports), dated as the ongoing ones", async () => {
-        vi.useFakeTimers({ toFake: ["Date"] });
-        vi.setSystemTime(new Date(2026, 10, 26, 9)); // Thursday 26 Nov
+    test("only Active ones: On Hold, Completed and Cancelled leave the list straight away", async () => {
         loadIntegrations.mockResolvedValue([
             active(10, 1, "2026-10-01"),
-            { ...active(11, 2, "2026-10-15"), status: "completed", endedOn: "2026-11-21" },
+            { ...active(11, 2, "2026-10-15"), status: "cancelled", endedOn: "2026-11-21" },
+            { ...active(12, 3, "2026-10-15"), status: "on_hold", statusOn: "2026-11-20" },
+            { ...active(13, 4, "2026-10-15"), status: "completed", endedOn: "2026-11-24" },
         ]);
-        loadLatestReportDates.mockResolvedValue({ 2: "2026-11-15" });
         open("records/integration/reports");
-        await waitFor(() => expect(screen.getByLabelText("To, Rudi")).toHaveValue("2026-11-25"));
-        // (this Monday, 23 Nov, less 4 weeks)
-        expect(loadIntegrations).toHaveBeenCalledWith({ endedSince: "2026-10-26" });
-        expect(screen.getByLabelText("From, Rudi")).toHaveValue("2026-11-16");
-        expect(screen.getByText("Rudi").closest("li")).toHaveTextContent(/Completed/);
-        expect(screen.getByLabelText("From, Poppy")).toHaveValue("2026-10-01");
-        vi.useRealTimers();
+        await waitFor(() => expect(screen.getByLabelText("From, Poppy")).toHaveValue("2026-10-01"));
+        expect(loadIntegrations).toHaveBeenCalledWith(undefined);
+        expect(screen.getAllByLabelText(/^From, /)).toHaveLength(1);
     });
 
     test("Current Integrations: those going on, and those ended in the last 6 months", async () => {
