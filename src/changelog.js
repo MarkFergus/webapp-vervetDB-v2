@@ -21,6 +21,20 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.12.0",
+        date: "2026-12-01",
+        changes: [
+            "New Wild status for the Bandits, with Move to Sickbay and Release to Bandits in Quick Actions",
+            "Added water bowls to troop enclosure pages",
+            "Improved Integration reports: Active integrations only, with a check that all reports are in before a status change",
+            "New Deleted list in the Monkey Archive: deleted monkeys can be restored",
+            "Added Bandits to Add New Monkey: added as Wild, or Home: Bandits for new arrivals in Sickbay",
+            "Added a Bandits sheet to Export Records",
+            "Improved Monkey Intake, Export Records and Year End: Bandits' stays in care counted as arrivals and releases",
+            "Improved Status Update for the Bandits: Wild, Deceased or Missing",
+        ],
+    },
+    {
         version: "2.11.3",
         date: "2026-11-30",
         changes: [
