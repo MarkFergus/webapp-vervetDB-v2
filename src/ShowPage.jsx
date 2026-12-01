@@ -644,7 +644,7 @@ function ShowPage({
         leaveAddress();
         setSelectedMonkey(null);
     }
-    // Bring In (a Wild Bandit): In Sanctuary, in Sickbay; the pop-up stays open
+    // Move to Sickbay (a Wild Bandit, trapped for treatment): In Sanctuary, in Sickbay; the pop-up stays open
     async function handleBringIn(monkey, details) {
         showChanged(await bringInWild(monkey.id, details));
     }
@@ -989,7 +989,7 @@ function ShowPage({
                             ? handleRelease
                             : undefined
                     }
-                    // Bring In: a Wild Bandit, for treatment
+                    // Move to Sickbay for a Wild Bandit (trapped for treatment)
                     onBringIn={canEdit && isBandit(selectedMonkey) && isWild(selectedMonkey) ? handleBringIn : undefined}
                     // (only once the database has Sickbay)
                     onWhereabouts={canEdit && selectedMonkey?.inSickbay !== undefined ? handleWhereabouts : undefined}

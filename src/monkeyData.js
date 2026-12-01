@@ -739,7 +739,7 @@ const wildProblem = (error, doing) => {
     return saveProblem(error);
 };
 
-// Bring In (editors): a Wild monkey (a Bandit) to Sickbay for treatment, a
+// Move to Sickbay for a Wild Bandit (editors): a Wild monkey (a Bandit) to Sickbay for treatment, a
 // new trip → the monkey (In Sanctuary, in Sickbay)
 //   { date, reason (WILD_REASONS), condition (ARRIVAL_CONDITIONS), details }
 export async function bringInWild(id, { date, reason, condition, details = "" }) {

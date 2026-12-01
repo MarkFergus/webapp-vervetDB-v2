@@ -274,7 +274,7 @@ export function exportSummary(year, lists, data) {
             title: "Bandits",
             figures: [
                 ...Object.entries(BANDIT_EVENTS).map(([what, label]) => [label, bandits.filter((e) => e.what === what).length]),
-                ["Brought In for care", wildTrips(data.rescues ?? [], year).arrived.length],
+                ["Moved to Sickbay", wildTrips(data.rescues ?? [], year).arrived.length],
             ],
         },
     ].filter((group) => group.figures.length);

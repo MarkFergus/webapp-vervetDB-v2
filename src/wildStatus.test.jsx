@@ -1,4 +1,4 @@
-// Wild (wild-status.sql): the Bandits' status. Bring In for treatment and
+// Wild (wild-status.sql): the Bandits' status. Move to Sickbay for treatment and
 // Release to Wild in the pop-up; each trip in and out (a wild rescue) is an
 // arrival and a release in Monkey Intake, Export Records and Year End.
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -121,7 +121,7 @@ describe("tracking the Bandits (bandits-tracking.sql)", () => {
         expect(sheet.rows.at(-1)).toMatchObject({ date: "2026", name: "Dot", what: "Born", details: "Birth year only" });
         expect(sheet.rows.find((r) => r.name === "Tiny").details).toBe("Approx. date");
         const summary = Object.fromEntries(exportSummary(2026, lists, data).map((g) => [g.title, Object.fromEntries(g.figures)]));
-        expect(summary.Bandits).toEqual({ Joined: 2, Born: 2, Died: 1, Missing: 1, "Brought In for care": 1 });
+        expect(summary.Bandits).toEqual({ Joined: 2, Born: 2, Died: 1, Missing: 1, "Moved to Sickbay": 1 });
     });
 
     test("Year End: a newcomer who joined isn't an arrival", () => {
@@ -153,13 +153,13 @@ describe("the pop-up's Quick Actions", () => {
         render(<Modal isModalOpen monkey={monkey} onClose={() => {}} handlePrevNext={() => {}} onWhereabouts={vi.fn()} {...props} />);
     const quickActions = () => userEvent.click(screen.getByRole("button", { name: "Quick Actions" }));
 
-    test("a Wild Bandit: Bring In (date, reason, condition, details), not Move to Sickbay", async () => {
+    test("a Wild Bandit: Move to Sickbay asks the date, reason, condition and details (an arrival into care)", async () => {
         const onBringIn = vi.fn().mockResolvedValue();
         open(CRUSTY, { onBringIn });
         await quickActions();
-        expect(screen.queryByRole("button", { name: "Move to Sickbay" })).toBeNull();
-        await userEvent.click(screen.getByRole("button", { name: "Bring In" }));
-        expect(screen.getByLabelText("Date Brought In")).toBeInTheDocument();
+        expect(screen.getAllByRole("button", { name: "Move to Sickbay" })).toHaveLength(1);
+        await userEvent.click(screen.getByRole("button", { name: "Move to Sickbay" }));
+        expect(screen.getByLabelText("Date Moved")).toBeInTheDocument();
         const reason = screen.getByLabelText("Reason");
         expect([...reason.options].map((o) => o.textContent)).toEqual(["Injured", "Vasectomy"]);
         // (Condition Received needed first)
@@ -177,7 +177,7 @@ describe("the pop-up's Quick Actions", () => {
             details: "Snip day",
         });
         // (saved: the form closes)
-        await waitFor(() => expect(screen.queryByLabelText("Date Brought In")).toBeNull());
+        await waitFor(() => expect(screen.queryByLabelText("Reason")).toBeNull());
     });
 
     test("a Bandit in care: Release to Bandits (back to Wild), not Return", async () => {
@@ -185,7 +185,7 @@ describe("the pop-up's Quick Actions", () => {
         open({ ...CRUSTY, status: "sanctuary", inSickbay: true, sickbaySince: "2026-11-02" }, { onRelease });
         await quickActions();
         expect(screen.queryByRole("button", { name: /^Return to/ })).toBeNull();
-        expect(screen.queryByRole("button", { name: "Bring In" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Move to Sickbay" })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Release to Bandits" }));
         expect(screen.getByText("Crusty goes back to the Bandits, as Wild.")).toBeInTheDocument();
         await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
@@ -193,14 +193,14 @@ describe("the pop-up's Quick Actions", () => {
         await waitFor(() => expect(screen.queryByLabelText("Date Released")).toBeNull());
     });
 
-    test("a problem saving Bring In says so, and keeps the form", async () => {
+    test("a problem saving says so, and keeps the form", async () => {
         const onBringIn = vi.fn().mockRejectedValue(new Error("Please run supabase/wild-status.sql first."));
         open(CRUSTY, { onBringIn });
         await quickActions();
-        await userEvent.click(screen.getByRole("button", { name: "Bring In" }));
+        await userEvent.click(screen.getByRole("button", { name: "Move to Sickbay" }));
         await userEvent.selectOptions(screen.getByLabelText("Condition Received"), "injured");
         await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
         expect(await screen.findByRole("alert")).toHaveTextContent("wild-status.sql");
-        expect(within(screen.getByRole("dialog")).getByLabelText("Date Brought In")).toBeInTheDocument();
+        expect(within(screen.getByRole("dialog")).getByLabelText("Date Moved")).toBeInTheDocument();
     });
 });

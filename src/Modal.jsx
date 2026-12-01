@@ -84,7 +84,7 @@ function Modal({
     stayChoices = [],
     staff, // { canSee, canAdd, userId, isAdmin } for Injuries and Monitoring (staff only), or null
     onRelease, // editors, new arrivals (and Bandits in care: back to Wild): Released, async (monkey, { date, details })
-    onBringIn, // editors, Wild Bandits: Bring In, async (monkey, { date, reason, condition, details })
+    onBringIn, // editors, Wild Bandits: Move to Sickbay (an arrival into care), async (monkey, { date, reason, condition, details })
     position, // { number, total }: where this monkey is in the list (optional)
     placeHref, // the page of where it lives ("#enclosure/57"), or null
     onOpenPage, // Full Profile: opens the monkey's own page (MonkeyPage), (monkey)
@@ -172,7 +172,8 @@ function Modal({
     const [releaseForm, setReleaseForm] = useState(null);
     const [releaseBusy, setReleaseBusy] = useState(false);
     const [releaseProblem, setReleaseProblem] = useState(null);
-    // Bring In (a Wild Bandit, for treatment): its little form
+    // Move to Sickbay for a Wild Bandit (trapped for treatment: an arrival
+    // into our care), its little form
     const [bringInForm, setBringInForm] = useState(null);
     const [bringInBusy, setBringInBusy] = useState(false);
     const [bringInProblem, setBringInProblem] = useState(null);
@@ -241,7 +242,7 @@ function Modal({
             setReleaseBusy(false);
         }
     }
-    // Bring In: saved, and they're in Sickbay (the pop-up stays open)
+    // A Wild Bandit moved to Sickbay: saved (the pop-up stays open)
     async function confirmBringIn() {
         setBringInBusy(true);
         setBringInProblem(null);
@@ -255,7 +256,7 @@ function Modal({
             setBringInBusy(false);
         }
     }
-    // A Bandit: Wild (Bring In instead of Move to Sickbay), or in care (back
+    // A Bandit: Wild (Move to Sickbay asks more: an arrival into care), or in care (back
     // out with Release to Wild, not Return)
     const bandit = isBandit(monkey);
     const wild = isWild(monkey);
@@ -539,7 +540,7 @@ function Modal({
                                                     }
                                                 >
                                                     <IconAmbulance size={18} aria-hidden="true" />
-                                                    Bring In
+                                                    Move to Sickbay
                                                 </button>
                                             )}
                                             {onRelease && !formOpen && (
@@ -639,7 +640,7 @@ function Modal({
                                             {bringInForm && (
                                                 <div className="Modal-sickbayForm">
                                                     <label>
-                                                        <span>Date Brought In</span>
+                                                        <span>Date Moved</span>
                                                         <input
                                                             type="date"
                                                             value={bringInForm.date}
