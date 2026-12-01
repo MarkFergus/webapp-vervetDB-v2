@@ -651,7 +651,8 @@ export async function loadIntake(year) {
 // (with the monkey's name and status: an archived monkey isn't in the app's
 // list, so the lists can still name them. Admins only: others can't read
 // archived monkeys, so it's null)
-const MEDS_MONKEY = "monkey:monkeys(name, status)";
+// (!inner: a record of a monkey who can't be read, i.e. deleted, is left out)
+const MEDS_MONKEY = "monkey:monkeys!inner(name, status)";
 const VET_VISIT_COLUMNS = `id, monkey_id, visit_date, practice, practice_other, reason, details, logged_by, logged_by_name, ${MEDS_MONKEY}`;
 const VASECTOMY_COLUMNS = `id, monkey_id, done_on, vet, vet_other, details, vet_visit_id, logged_by, logged_by_name, ${MEDS_MONKEY}`;
 const medsMonkey = (row) => (row.monkey ? { name: row.monkey.name, status: row.monkey.status } : null);
@@ -818,21 +819,61 @@ export async function saveNamedBy(monkeyId, name) {
     if (error) throw saveProblem(error);
 }
 
-// Deletes a monkey for good
+// ---- Deleting monkeys (deleted-monkeys.sql): restorable ----
+
+// The database hasn't got deleted-monkeys.sql yet (no such function)
+const noDeletedYet = (error) => ["PGRST202", "42883"].includes(error?.code);
+const deletedProblem = (error, doing) => {
+    console.error(`${doing} failed:`, error);
+    if (noDeletedYet(error)) return new Error("Please run supabase/deleted-monkeys.sql first.");
+    if (error?.code === "42501") return new Error("The database didn't allow this. Only admins can do this.");
+    if (error?.code === "P0002") return new Error(error.message);
+    return offlineError();
+};
+
+// Deletes a monkey (admins): hidden from everyone, but kept, so it can be
+// restored from the Monkey Archive's Deleted list (or deleted forever there)
 export async function deleteMonkey(id) {
-    const { data, error } = await supabase
-        .from("monkeys")
-        .delete()
-        .eq("id", id)
-        .select("id");
+    const { error } = await supabase.rpc("delete_monkey", { target: id });
+    if (error) throw deletedProblem(error, "Deleting monkey");
+}
+
+// A deleted monkey, as the app's monkeys, with { deletedFrom (their status
+// before), deletedAt, deletedBy (their name) }
+const toDeletedMonkey = (row) => ({
+    ...toAppMonkey(row),
+    status: "deleted",
+    deletedFrom: row.deleted_from ?? "sanctuary",
+    deletedAt: row.deleted_at,
+    deletedBy: row.deleted_by_name ?? null,
+});
+
+// The Deleted list (admins): newest first. Throws (deletedProblem's
+// messages; "not-ready": the database hasn't got it yet)
+export async function loadDeletedMonkeys() {
+    const { data, error } = await supabase.rpc("deleted_monkeys");
     if (error) {
-        console.error("Deleting monkey failed:", error);
-        throw saveProblem(error);
+        if (noDeletedYet(error)) throw Object.assign(new Error("not-ready"), { notReady: true });
+        throw deletedProblem(error, "Loading deleted monkeys");
     }
-    // Nothing deleted: not allowed (only admins can delete), or already gone
-    if (!data?.length) {
-        throw new Error("The database didn't allow this. Only admins can delete monkeys.");
-    }
+    return (data ?? []).map(toDeletedMonkey);
+}
+
+// Restore (admins): back to what they were → the monkey, as the app has
+// them (status "sanctuary": back in the lists; otherwise in the archive)
+export async function restoreMonkey(id) {
+    const { data, error } = await supabase.rpc("restore_monkey", { target: id });
+    if (error) throw deletedProblem(error, "Restoring monkey");
+    const [row] = data ?? [];
+    return row ? toAppMonkey(row) : null;
+}
+
+// Delete Forever (admins): a deleted monkey, and everything about them,
+// gone for good. name: typed by the admin, as a check (the database checks
+// it too)
+export async function deleteMonkeyForever(id, name) {
+    const { error } = await supabase.rpc("delete_monkey_forever", { target: id, confirm_name: name });
+    if (error) throw deletedProblem(error, "Deleting monkey forever");
 }
 
 // ---- Enclosures: editing their details, and the maintenance log ----

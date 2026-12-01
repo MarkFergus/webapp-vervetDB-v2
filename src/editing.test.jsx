@@ -33,6 +33,14 @@ function fakeSupabase({ signedIn = true, refuse = false, admin = true, role } = 
         id, ...row, troops: row.troop_id ? { name: troopName(row.troop_id) } : null,
     });
     const refusal = { data: null, error: { code: "PGRST116", message: "0 rows" } };
+    // Delete (deleted-monkeys.sql): the database's delete_monkey; anything
+    // else as before
+    const realRpc = supabase.rpc.bind(supabase);
+    vi.spyOn(supabase, "rpc").mockImplementation(async (fn, args) => {
+        if (fn !== "delete_monkey") return realRpc(fn, args);
+        saved.deletes.push(args.target);
+        return { data: null, error: null };
+    });
     vi.spyOn(supabase, "from").mockImplementation((table) => {
         if (table === "editors") {
             return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { user_id: EDITOR.id, is_admin: admin, ...(role && { role }) }, error: null }) }) }) };
@@ -568,11 +576,11 @@ test("closing with changes asks in the app's pop-up: Keep Editing stays, Discard
     expect(saved.updates).toHaveLength(0);
 });
 
-test("deleting asks first, then removes the monkey", async () => {
+test("deleting asks first, then takes the monkey off the lists (kept in the Monkey Archive's Deleted list)", async () => {
     const { user } = setup();
     await openEditFor(user, "Aroha");
     await user.click(within(form()).getByRole("button", { name: "Delete" }));
-    expect(within(form()).getByText("Delete Aroha for good?")).toBeInTheDocument();
+    expect(within(form()).getByText("Delete Aroha?")).toBeInTheDocument();
 
     await user.click(within(form()).getByRole("button", { name: "Cancel" }));
     expect(saved.deletes).toHaveLength(0);
@@ -591,20 +599,21 @@ test("editors who aren't admins can edit but have no Delete button", async () =>
     expect(within(form()).queryByRole("button", { name: "Delete" })).toBeNull();
 });
 
-test("if the database refuses a delete, it says only admins can delete", async () => {
+test("if the database refuses a delete, it says only admins can; before deleted-monkeys.sql, it says to run it", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { user } = setup();
-    // The pretend database deletes nothing, as it would for a non-admin
-    const realFrom = supabase.from.getMockImplementation();
-    supabase.from.mockImplementation((table) => ({
-        ...realFrom(table),
-        delete: () => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }),
-    }));
+    // The pretend database refuses, as it would for a non-admin
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "Only admins can delete monkeys" } });
     await openEditFor(user, "Aroha");
     await user.click(within(form()).getByRole("button", { name: "Delete" }));
     await user.click(within(form()).getByRole("button", { name: "Delete" }));
-
-    expect(await within(form()).findByText(/Only admins can delete monkeys/)).toBeInTheDocument();
+    expect(await within(form()).findByText(/Only admins can do this/)).toBeInTheDocument();
+    // (no such function yet: never a real delete instead)
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "not found" } });
+    await user.click(within(form()).getByRole("button", { name: "Delete" }));
+    await user.click(within(form()).getByRole("button", { name: "Delete" }));
+    expect(await within(form()).findByText("Please run supabase/deleted-monkeys.sql first.")).toBeInTheDocument();
+    expect(saved.deletes).toHaveLength(0);
     // (still there)
     expect(screen.getByRole("heading", { level: 1, name: "Aroha" })).toBeInTheDocument();
 });

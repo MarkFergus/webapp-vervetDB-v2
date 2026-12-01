@@ -439,3 +439,95 @@
         text-align: center;
     }
 }
+
+/* ---- Deleted (deleted-monkeys.sql): the last button, and its list ---- */
+
+/* The Deleted button: red text, so it's not mistaken for a status */
+.Archive-pill.is-deletedPill:not(.is-active) {
+    color: var(--danger);
+}
+
+.Deleted-items {
+    margin-top: 10px;
+}
+
+/* photo | name, home and when | Restore + Delete Forever */
+.Deleted-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 4px;
+}
+
+.Deleted-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.Deleted-name {
+    font-size: 15px;
+    color: var(--text-strong);
+}
+
+.Deleted-meta {
+    font-size: 13px;
+    color: var(--text-2);
+}
+
+.Deleted-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* Delete Forever: their name typed first */
+.Deleted-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 4px 10px;
+    padding: 10px 12px 12px;
+    background-color: var(--surface-2);
+    border: 1px solid var(--danger);
+    border-radius: 8px;
+}
+
+.Deleted-confirm label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.Deleted-confirm input {
+    max-width: 260px;
+    height: 36px;
+    padding: 0 10px;
+    font: inherit;
+    color: var(--text);
+    background-color: var(--surface-1);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+
+.Deleted-confirmButtons {
+    display: flex;
+    gap: 8px;
+}
+
+/* Phones: the buttons under the name */
+@media (max-width: 560px) {
+    .Deleted-row {
+        flex-wrap: wrap;
+    }
+
+    .Deleted-actions {
+        justify-content: flex-start;
+        width: 100%;
+        padding-left: 68px;
+    }
+}

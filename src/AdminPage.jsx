@@ -391,7 +391,7 @@ function AdminPage({ route = "admin", staff = null, onRestored, inert = false, p
                 <>
                     <p className="Admin-intro">Monkeys no longer at the sanctuary. Their records stay on file.</p>
                     <section className="Admin-card" aria-label="Monkey Archive">
-                        <ArchiveList list={archive.list} />
+                        <ArchiveList list={archive.list} onRestored={onRestored} onArchiveChanged={archive.reload} />
                     </section>
                 </>
             )}

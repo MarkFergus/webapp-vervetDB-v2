@@ -7,7 +7,7 @@ import Modal from "./Modal";
 import AdminPage from "./AdminPage";
 import StatusUpdate from "./StatusUpdate";
 import { RecordList, otherRows, useRecords } from "./MonkeyRecords";
-import { loadArchive, loadArchivedMonkey, loadRecords, saveStatus } from "./monkeyData";
+import { deleteMonkeyForever, loadArchive, loadArchivedMonkey, loadDeletedMonkeys, loadRecords, restoreMonkey, saveStatus } from "./monkeyData";
 import { supabase } from "./supabase";
 import { DEFAULT_FEEDING } from "./feeding";
 import { PLACEHOLDER_PHOTO } from "./monkeyFormChecks";
@@ -23,6 +23,10 @@ vi.mock("./monkeyData", async (importOriginal) => ({
     // (the pop-up's Injuries: none, without asking the database)
     loadInjuries: vi.fn().mockResolvedValue([]),
     loadIntegration: vi.fn().mockResolvedValue([]),
+    // (the Deleted list: none, to start with)
+    loadDeletedMonkeys: vi.fn().mockResolvedValue([]),
+    restoreMonkey: vi.fn(),
+    deleteMonkeyForever: vi.fn(),
 }));
 beforeEach(() => {
     loadRecords.mockResolvedValue([]);
@@ -185,7 +189,7 @@ describe("the Monkey Archive's list", () => {
         renderArchive();
         await screen.findByRole("link", { name: "Rudi" });
         const pills = within(screen.getByRole("group", { name: "Status" })).getAllByRole("button");
-        expect(pills.map((p) => p.textContent)).toEqual(["All3", "Deceased1", "Escaped0", "Missing1", "Released1"]);
+        expect(pills.map((p) => p.textContent)).toEqual(["All3", "Deceased1", "Escaped0", "Missing1", "Released1", "Deleted0"]);
         await userEvent.click(screen.getByRole("button", { name: /^Released/ }));
         expect(names()).toEqual(["Wild Will"]);
         await userEvent.click(screen.getByRole("button", { name: /^Escaped/ }));
@@ -218,6 +222,74 @@ describe("the Monkey Archive's list", () => {
         loadArchive.mockRejectedValue(new Error("offline"));
         renderArchive();
         expect(await screen.findByText(/Couldn't load the Monkey Archive/)).toBeInTheDocument();
+    });
+});
+
+describe("the Monkey Archive's Deleted list (deleted-monkeys.sql)", () => {
+    const gone = (fields) => ({ ...archived(fields), status: "deleted", deletedAt: "2026-11-30T09:00:00Z", deletedBy: "Mark" });
+    const BOB = gone({ id: 20, name: "Bob", deletedFrom: "sanctuary", troop: "Goliath" });
+    const OLD = gone({ id: 21, name: "Old Tom", deletedFrom: "deceased" });
+
+    test("the last button: who was deleted, when and by whom; search works there too", async () => {
+        loadArchive.mockResolvedValue([POPPY]);
+        loadDeletedMonkeys.mockResolvedValue([BOB, OLD]);
+        render(<AdminPage route="admin/archive" staff={ADMIN} />);
+        const button = await screen.findByRole("button", { name: /^Deleted2/ });
+        await userEvent.click(button);
+        const list = screen.getByRole("list", { name: "Deleted monkeys" });
+        expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+        const bob = within(list).getByText("Bob").closest("li");
+        expect(bob).toHaveTextContent("In Sanctuary");
+        expect(bob).toHaveTextContent("Deleted 30th Nov 2026 by Mark");
+        expect(within(list).getByText("Old Tom").closest("li")).toHaveTextContent("Deceased");
+        await userEvent.type(screen.getByRole("searchbox"), "tom");
+        expect(within(screen.getByRole("list", { name: "Deleted monkeys" })).getAllByRole("listitem")).toHaveLength(1);
+    });
+
+    test("Restore: back at the sanctuary goes to their page (onRestored); archived ones back in the archive", async () => {
+        loadArchive.mockResolvedValue([POPPY]);
+        loadDeletedMonkeys.mockResolvedValue([BOB, OLD]);
+        restoreMonkey.mockImplementation(async (id) => (id === BOB.id ? { ...BOB, status: "sanctuary" } : { ...OLD, status: "deceased" }));
+        const onRestored = vi.fn();
+        render(<AdminPage route="admin/archive" staff={ADMIN} onRestored={onRestored} />);
+        await userEvent.click(await screen.findByRole("button", { name: /^Deleted2/ }));
+        const row = (name) => screen.getByText(name).closest("li");
+        await userEvent.click(within(row("Old Tom")).getByRole("button", { name: "Restore" }));
+        expect(await screen.findByText("Old Tom is back in the Monkey Archive (Deceased).")).toBeInTheDocument();
+        expect(loadArchive).toHaveBeenCalledTimes(2);
+        await userEvent.click(within(row("Bob")).getByRole("button", { name: "Restore" }));
+        await waitFor(() => expect(onRestored).toHaveBeenCalledWith(expect.objectContaining({ id: BOB.id, status: "sanctuary" })));
+        expect(screen.getByRole("button", { name: /^Deleted0/ })).toBeInTheDocument();
+    });
+
+    test("Delete Forever: only once their name is typed; Back changes nothing", async () => {
+        loadArchive.mockResolvedValue([]);
+        loadDeletedMonkeys.mockResolvedValue([BOB]);
+        deleteMonkeyForever.mockResolvedValue();
+        render(<AdminPage route="admin/archive" staff={ADMIN} />);
+        await userEvent.click(await screen.findByRole("button", { name: /^Deleted1/ }));
+        await userEvent.click(screen.getByRole("button", { name: "Delete Forever" }));
+        expect(screen.getByText(/deletes Bob and all their records for good/)).toBeInTheDocument();
+        const forever = screen.getByRole("button", { name: "Delete Forever" });
+        expect(forever).toBeDisabled();
+        await userEvent.type(screen.getByRole("textbox", { name: "Type Bob to confirm" }), "bo");
+        expect(forever).toBeDisabled();
+        await userEvent.click(screen.getByRole("button", { name: "Back" }));
+        expect(deleteMonkeyForever).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole("button", { name: "Delete Forever" }));
+        await userEvent.type(screen.getByRole("textbox", { name: "Type Bob to confirm" }), "bob");
+        await userEvent.click(screen.getByRole("button", { name: "Delete Forever" }));
+        await waitFor(() => expect(deleteMonkeyForever).toHaveBeenCalledWith(BOB.id, "bob"));
+        expect(await screen.findByText("Bob has been deleted forever.")).toBeInTheDocument();
+        expect(screen.getByText("No deleted monkeys.")).toBeInTheDocument();
+    });
+
+    test("before deleted-monkeys.sql has run: no Deleted button", async () => {
+        loadArchive.mockResolvedValue([POPPY]);
+        loadDeletedMonkeys.mockRejectedValue(Object.assign(new Error("not-ready"), { notReady: true }));
+        render(<AdminPage route="admin/archive" staff={ADMIN} />);
+        await screen.findByRole("link", { name: "Poppy" });
+        await waitFor(() => expect(screen.queryByRole("button", { name: /^Deleted/ })).toBeNull());
     });
 });
 

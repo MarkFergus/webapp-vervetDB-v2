@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { IconChevronDown, IconMars, IconSearch, IconVenus } from "@tabler/icons-react";
-import { loadArchive } from "./monkeyData";
+import { IconChevronDown, IconMars, IconRestore, IconSearch, IconTrash, IconVenus } from "@tabler/icons-react";
+import { deleteMonkeyForever, loadArchive, loadDeletedMonkeys, restoreMonkey } from "./monkeyData";
 import { summaryDate } from "./feeding";
 import { placeName } from "./places";
 import { isPlaceholderPhoto, thumbUrl } from "./photoPaths";
@@ -11,7 +11,10 @@ import "./MonkeyArchive.css";
 // The Monkey Archive (Admin Dashboard, admins only): every monkey no longer
 // at the sanctuary (Deceased, Escaped, Missing, Released), newest status
 // change first. A row opens the monkey's Full Profile (there's no pop-up);
-// its + shows the details and every status change underneath.
+// its chevron shows the details and every status change underneath.
+// Deleted (the last button): the monkeys deleted from their Full Profile,
+// hidden from everything else (deleted-monkeys.sql): Restore, or Delete
+// Forever (once their name is typed).
 
 const dayText = (date) => summaryDate(new Date(`${date}T00:00:00`));
 
@@ -146,12 +149,199 @@ function ArchiveRow({ monkey, open, onToggle }) {
     );
 }
 
+// The Deleted list: null (loading), "failed", "not-ready" (the database
+// hasn't got it yet: deleted-monkeys.sql) or the monkeys
+function useDeleted() {
+    const [list, setList] = useState(null);
+    const reload = useCallback(async () => {
+        try {
+            setList(await loadDeletedMonkeys());
+        } catch (error) {
+            setList(error?.notReady ? "not-ready" : "failed");
+        }
+    }, []);
+    useEffect(() => {
+        reload();
+    }, [reload]);
+    return { list, setList, reload };
+}
+
+const deletedWhen = (at) => (at ? summaryDate(new Date(at)) : "");
+
+// One deleted monkey: who they were and when they were deleted, Restore, and
+// Delete Forever (asks for their name first)
+function DeletedRow({ monkey, onRestore, onDeleteForever }) {
+    const photo = Array.isArray(monkey.img) ? monkey.img[0] : monkey.img;
+    const [confirming, setConfirming] = useState(false);
+    const [typed, setTyped] = useState("");
+    const [busy, setBusy] = useState(null);
+    const [problem, setProblem] = useState(null);
+    const nameMatches = typed.trim().toLowerCase() === monkey.name.trim().toLowerCase();
+    async function run(kind, action) {
+        setBusy(kind);
+        setProblem(null);
+        try {
+            await action();
+        } catch (error) {
+            setProblem(error.message);
+            setBusy(null);
+        }
+    }
+    const was = monkey.deletedFrom === "sanctuary" ? "In Sanctuary" : (STATUS_WORDS[monkey.deletedFrom] ?? monkey.deletedFrom);
+    return (
+        <li className="Archive-item Deleted-item">
+            <div className="Deleted-row">
+                <span className="Archive-photo">
+                    {typeof photo === "string" && photo && !isPlaceholderPhoto(photo) && (
+                        <img src={thumbUrl(photo)} alt="" loading="lazy" onError={fallbackTo(photo)} />
+                    )}
+                </span>
+                <span className="Deleted-main">
+                    <b className="Deleted-name">{monkey.name}</b>
+                    <span className="Deleted-meta">
+                        {[placeName(monkey) || null, was].filter(Boolean).join(" · ")}
+                    </span>
+                    <span className="Deleted-meta">
+                        Deleted {deletedWhen(monkey.deletedAt)}
+                        {monkey.deletedBy ? ` by ${monkey.deletedBy}` : ""}
+                    </span>
+                </span>
+                {!confirming && (
+                    <span className="Deleted-actions">
+                        <button
+                            type="button"
+                            className="Modal-edit is-action-outline"
+                            disabled={Boolean(busy)}
+                            onClick={() => run("restore", () => onRestore(monkey))}
+                        >
+                            <IconRestore size={16} aria-hidden="true" />
+                            {busy === "restore" ? "Restoring…" : "Restore"}
+                        </button>
+                        <button
+                            type="button"
+                            className="Modal-edit is-danger-outline"
+                            disabled={Boolean(busy)}
+                            onClick={() => {
+                                setConfirming(true);
+                                setProblem(null);
+                            }}
+                        >
+                            <IconTrash size={16} aria-hidden="true" />
+                            Delete Forever
+                        </button>
+                    </span>
+                )}
+            </div>
+            {confirming && (
+                <div className="Deleted-confirm">
+                    <label>
+                        <span>
+                            This deletes {monkey.name} and all their records for good: it can't be undone. Type their
+                            name to confirm.
+                        </span>
+                        <input
+                            value={typed}
+                            onChange={(e) => setTyped(e.target.value)}
+                            placeholder={monkey.name}
+                            aria-label={`Type ${monkey.name} to confirm`}
+                            autoComplete="off"
+                        />
+                    </label>
+                    <div className="Deleted-confirmButtons">
+                        <button
+                            type="button"
+                            className="Modal-edit is-danger"
+                            disabled={!nameMatches || Boolean(busy)}
+                            onClick={() => run("forever", () => onDeleteForever(monkey, typed))}
+                        >
+                            {busy === "forever" ? "Deleting…" : "Delete Forever"}
+                        </button>
+                        <button
+                            type="button"
+                            className="Modal-edit is-blue-outline"
+                            disabled={Boolean(busy)}
+                            onClick={() => {
+                                setConfirming(false);
+                                setTyped("");
+                            }}
+                        >
+                            Back
+                        </button>
+                    </div>
+                </div>
+            )}
+            {problem && (
+                <p className="Admin-note is-error" role="alert">
+                    {problem}
+                </p>
+            )}
+        </li>
+    );
+}
+
+// The Deleted list, newest first (search: the words to match)
+function DeletedList({ deleted, words, onRestored, onArchiveChanged }) {
+    const [done, setDone] = useState(null);
+    const { list } = deleted;
+    if (list === null) return <p className="Admin-note">Loading deleted monkeys…</p>;
+    if (list === "not-ready") {
+        return <p className="Admin-note is-error">Deleted monkeys need supabase/deleted-monkeys.sql to be run first.</p>;
+    }
+    if (list === "failed") {
+        return <p className="Admin-note is-error">Couldn't load the deleted monkeys. Please check your connection and try again.</p>;
+    }
+    const shown = list.filter((m) => matches(m, words));
+    const drop = (id) => deleted.setList((l) => (Array.isArray(l) ? l.filter((m) => m.id !== id) : l));
+    async function restore(monkey) {
+        const restored = await restoreMonkey(monkey.id);
+        drop(monkey.id);
+        if (restored?.status === "sanctuary") {
+            onRestored?.(restored);
+            return;
+        }
+        onArchiveChanged?.();
+        setDone(`${monkey.name} is back in the Monkey Archive (${STATUS_WORDS[restored?.status] ?? "archived"}).`);
+    }
+    async function deleteForever(monkey, typed) {
+        await deleteMonkeyForever(monkey.id, typed);
+        drop(monkey.id);
+        setDone(`${monkey.name} has been deleted forever.`);
+    }
+    return (
+        <>
+            <p className="Admin-note">
+                Monkeys deleted from their Full Profile, hidden everywhere else. Restore brings them back as they were,
+                with all their records.
+            </p>
+            {done && (
+                <p className="Admin-note is-done" role="status">
+                    {done}
+                </p>
+            )}
+            {!list.length ? (
+                <p className="Admin-note">No deleted monkeys.</p>
+            ) : !shown.length ? (
+                <p className="Admin-note">No deleted monkeys match.</p>
+            ) : (
+                <ul className="Archive-items Deleted-items" aria-label="Deleted monkeys">
+                    {shown.map((monkey) => (
+                        <DeletedRow key={monkey.id} monkey={monkey} onRestore={restore} onDeleteForever={deleteForever} />
+                    ))}
+                </ul>
+            )}
+        </>
+    );
+}
+
 // list: useArchive's
-export function ArchiveList({ list }) {
+// onRestored(monkey): one restored from Deleted to the sanctuary;
+// onArchiveChanged(): one restored to an archived status (the archive reloads)
+export function ArchiveList({ list, onRestored, onArchiveChanged }) {
     const [search, setSearch] = useState("");
-    // "all", or one status
+    // "all", one status, or "deleted"
     const [show, setShow] = useState("all");
     const [open, setOpen] = useState(() => new Set());
+    const deleted = useDeleted();
     if (list === null) return <p className="Admin-note">Loading the Monkey Archive…</p>;
     if (list === "not-ready") {
         return <p className="Admin-note is-error">The Monkey Archive needs supabase/monkey-archive.sql to be run first.</p>;
@@ -195,9 +385,23 @@ export function ArchiveList({ list }) {
                             <span className="Archive-pillCount">{status === "all" ? list.length : count(status)}</span>
                         </button>
                     ))}
+                    {/* (only once deleted-monkeys.sql has run) */}
+                    {deleted.list !== "not-ready" && (
+                        <button
+                            type="button"
+                            className={`Archive-pill is-deletedPill${show === "deleted" ? " is-active" : ""}`}
+                            aria-pressed={show === "deleted"}
+                            onClick={() => setShow("deleted")}
+                        >
+                            Deleted
+                            <span className="Archive-pillCount">{Array.isArray(deleted.list) ? deleted.list.length : "…"}</span>
+                        </button>
+                    )}
                 </div>
             </div>
-            {!list.length ? (
+            {show === "deleted" ? (
+                <DeletedList deleted={deleted} words={words} onRestored={onRestored} onArchiveChanged={onArchiveChanged} />
+            ) : !list.length ? (
                 <p className="Admin-note">No monkeys in the archive yet.</p>
             ) : !shown.length ? (
                 <p className="Admin-note">No archived monkeys match.</p>

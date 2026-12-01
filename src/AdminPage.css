@@ -66,6 +66,11 @@
     color: var(--text-2);
 }
 
+/* (something done: green) */
+.Admin-note.is-done {
+    color: var(--green);
+}
+
 .Admin-note.is-error,
 .Admin-error {
     color: var(--danger);

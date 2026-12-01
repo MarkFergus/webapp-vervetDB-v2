@@ -1088,7 +1088,7 @@ function MonkeyForm({
                     )}
                     {confirmingDelete ? (
                         <>
-                            <span className="MonkeyForm-confirm">Delete {monkey.name} for good?</span>
+                            <span className="MonkeyForm-confirm">Delete {monkey.name}?</span>
                             <button type="button" className="Modal-edit is-cancel" onClick={() => setConfirmingDelete(false)} disabled={busy}>
                                 Cancel
                             </button>
