@@ -21,6 +21,18 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.13.0",
+        date: "2026-12-04",
+        changes: [
+            "Improved Deworming Schedule: every 3-Month and 6-Month's F/U shows when it's not in the calendar",
+            "New All Troops (Missing) in Monitoring, with Copy for WhatsApp",
+            "New Conditions view in Records → Sections → Injuries / Conditions",
+            "Improved Integration reports View: the last 3 months' reports, any status",
+            "Improved Timeline: medical records in pink",
+            "Improved Statistics: Baby Care charts by age in weeks",
+        ],
+    },
+    {
         version: "2.12.0",
         date: "2026-12-01",
         changes: [
