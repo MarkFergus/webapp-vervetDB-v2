@@ -429,7 +429,32 @@ describe("Reports: View (past reports)", () => {
         expect(cards).toEqual(["Rudi", "Poppy", "Vera"]);
     });
 
-    test("more than 3 reports: the latest 3, then Show All", async () => {
+    test("the last 3 months' reports, every integration's (completed or cancelled too); older ones left out", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 11, 4, 9)); // 4 Dec 2026
+        loadIntegrations.mockResolvedValue([
+            active(10, 1, "2026-06-01"),
+            { ...active(11, 2, "2026-08-01"), status: "completed", endedOn: "2026-11-20" },
+            { ...active(12, 4, "2026-06-01"), status: "cancelled", endedOn: "2026-09-10" },
+        ]);
+        loadIntegrationReportsFor.mockResolvedValue({
+            1: [report(2, "2026-11-01", "2026-11-07", "Calmer now."), report(1, "2026-07-01", "2026-07-07", "Nervous at first.")],
+            2: [report(3, "2026-11-10", "2026-11-19", "Settled in the troop.")],
+            4: [report(4, "2026-08-01", "2026-08-31", "Too rough.")],
+        });
+        const { user } = open("records/integration/reports");
+        await user.click(await screen.findByRole("tab", { name: "View" }));
+        const lists = await screen.findAllByRole("list", { name: /'s reports$/ });
+        // (Rudi: completed, his reports still here; Vera: only an old one, so not)
+        expect(lists.map((l) => l.getAttribute("aria-label"))).toEqual(["Rudi's reports", "Poppy's reports"]);
+        expect(loadIntegrations).toHaveBeenCalledWith({ endedSince: "2026-09-04" });
+        expect(screen.queryByText("Nervous at first.")).toBeNull();
+        expect(screen.queryByText("Vera")).toBeNull();
+        expect(screen.getByText("The last 3 months’ reports for each monkey, newest first.")).toBeInTheDocument();
+        vi.useRealTimers();
+    });
+
+    test("more than 2 reports: the latest 2, then Show More", async () => {
         loadIntegrations.mockResolvedValue([active(10, 1, "2026-10-01")]);
         loadIntegrationReportsFor.mockResolvedValue({
             1: [1, 2, 3, 4, 5].map((n) => report(n, `2026-10-0${n}`, `2026-10-0${n}`, `Day ${n}`)),
@@ -437,11 +462,11 @@ describe("Reports: View (past reports)", () => {
         const { user } = open("records/integration/reports");
         await user.click(await screen.findByRole("tab", { name: "View" }));
         const list = await screen.findByRole("list", { name: "Poppy's reports" });
-        expect(within(list).getAllByRole("listitem")).toHaveLength(3);
-        await user.click(screen.getByRole("button", { name: "Show All (5)" }));
+        expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+        await user.click(screen.getByRole("button", { name: "Show More (3)" }));
         expect(within(list).getAllByRole("listitem")).toHaveLength(5);
         await user.click(screen.getByRole("button", { name: "Show Fewer" }));
-        expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+        expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     });
 
     test("staff who can't enter: View only, no tabs", async () => {

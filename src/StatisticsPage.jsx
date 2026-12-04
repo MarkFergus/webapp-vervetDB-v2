@@ -355,7 +355,8 @@ function niceTicks(most) {
 }
 
 // A week of age on the axis and in words
-const weekText = (week) => `Week ${week + 1}`;
+// A baby's age in whole weeks: "0 wks" (their first week), "1 wk", "2 wks"
+const weekText = (week) => `${week} ${week === 1 ? "wk" : "wks"}`;
 
 // Growth by age: the average across every baby, by week of age, and (a baby
 // picked) their own line to set against it. Weeks are spaced true to size, so a

@@ -419,7 +419,7 @@ describe("Baby Care", () => {
         await open({ feeds: FEEDS, weights: WEIGHTS });
         const milk = screen.getByRole("img", { name: /^Milk by age:/ });
         fireEvent.focus(milk);
-        expect(screen.getByRole("status")).toHaveTextContent(/^Week \d+Average: /);
+        expect(screen.getByRole("status")).toHaveTextContent(/^\d+ wks?Average: /);
         const shown = screen.getByRole("status").textContent;
         fireEvent.keyDown(milk, { key: "ArrowLeft" });
         expect(screen.getByRole("status").textContent).not.toBe(shown);

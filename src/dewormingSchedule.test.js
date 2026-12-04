@@ -189,6 +189,28 @@ test("unscheduled: each group with nothing in Outlook or in progress, its next a
     ]);
 });
 
+test("a missing F/U shows even when the next deworming's already in Outlook (not once the F/U's there)", () => {
+    const groups = [
+        { key: "troop:5", name: "Robert Troop" },
+        { key: "troop:4", name: "Gismo Troop" },
+    ];
+    const events = [
+        // (Robert: 3-Month done, its F/U not in Outlook, the 6-Month booked)
+        { uid: "1", title: "Robert 3m deworming", startsOn: "2026-11-01" },
+        { uid: "2", title: "Robert 6m deworming", startsOn: "2027-02-01" },
+        // (Gismo: 3-Month done, its F/U and the 6-Month both booked)
+        { uid: "3", title: "Gismo 3m deworming", startsOn: "2026-11-01" },
+        { uid: "4", title: "Gismo 3m F/U deworming", startsOn: "2026-11-17" },
+        { uid: "5", title: "Gismo 6m deworming", startsOn: "2027-02-01" },
+    ];
+    const { unscheduled } = scheduleOf(events, groups, [], "2026-11-10");
+    expect(unscheduled.map((u) => [u.groupName, u.session, u.date, u.late])).toEqual([["Robert Troop", "3_month_fu", "2026-11-17", false]]);
+    // (an overdue date hasn't happened: no F/U for it yet)
+    const late = scheduleOf([{ uid: "9", title: "Robert 3m deworming", startsOn: "2026-11-02" }], groups.slice(0, 1), [], "2026-11-10", "2026-11-01");
+    expect(late.overdue.map((o) => o.session)).toEqual(["3_month"]);
+    expect(late.unscheduled).toEqual([]);
+});
+
 test("unscheduled: no past deworming found → its 6-Month, no date", () => {
     const { unscheduled } = scheduleOf([], [{ key: "troop:9", name: "Koko Troop" }], [], "2026-11-02");
     expect(unscheduled).toEqual([

@@ -54,3 +54,22 @@
     padding-top: 0;
     border-top: none;
 }
+
+/* Conditions: who added it, after the description */
+.SectionsPage-by {
+    font-size: 13px;
+    color: var(--text-3);
+}
+
+/* Conditions: closer together than injuries (no tools or updates) */
+.SectionsPage-conditions ul {
+    margin-top: 4px;
+}
+
+.Integration-list.SectionsPage-conditions li.Injury {
+    padding: 2px 0;
+}
+
+.SectionsPage-conditions .Injury-text {
+    line-height: 1.3;
+}

@@ -19,7 +19,7 @@ import {
 import ConfirmBubble from "./ConfirmBubble";
 import { MarkSeenButton, MarkSeenForm, missingText } from "./MarkSeen";
 import { InjuryForm, updateNeeded, useInjuryList } from "./Injuries";
-import { rememberTroop, rememberedTroop } from "./SectionsRecordsPage";
+import { rememberTroop } from "./SectionsRecordsPage";
 import {
     addCondition,
     addSpotSighting,
@@ -49,6 +49,7 @@ import {
     FOOD_LEVELS,
     MUST_SEE_AFTER,
     isHealedNote,
+    missingWhatsApp,
     WATERS,
     daysBetween,
     isOverdue,
@@ -899,6 +900,25 @@ function summaryFor(session, troop, facts, notes, today) {
 // Copy for WhatsApp: the summary, and a button to copy it
 // The summary to paste into WhatsApp; showCopy: its Copy for WhatsApp
 // button under it (the History's: an icon beside Edit instead)
+// Copy for WhatsApp on its own (All Troops' missing list: no preview)
+function CopyForWhatsApp({ text }) {
+    const [copied, setCopied] = useState(false);
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopied(true);
+        } catch {
+            setCopied(false);
+        }
+    }
+    return (
+        <button type="button" className="Modal-edit is-blue Monitoring-start" onClick={copy}>
+            <IconCopy size={18} aria-hidden="true" />
+            {copied ? "Copied" : "Copy for WhatsApp"}
+        </button>
+    );
+}
+
 function WhatsAppSummary({ text, showCopy = true }) {
     const [copied, setCopied] = useState(false);
     async function copy() {
@@ -1124,6 +1144,11 @@ function HistoryItem({ session, troop, monkeys, sessions, spots, staff, canChang
 // ---- Missing, and sightings between sessions ----
 
 // A missing monkey: why, and Mark As Seen
+// The troop picker's first choice: every troop's missing monkeys
+const ALL_TROOPS = "__all";
+// (the big troop: its missing monkeys folded away in All Troops)
+const BIG_TROOP = "Camelot";
+
 function MissingItem({ monkey, record, canMark, onMark }) {
     const [open, setOpen] = useState(false);
     return (
@@ -1219,10 +1244,18 @@ export default function MonitoringRecordsPage({ monkeys = [], enclosures = [], s
         () => enclosures.filter(hasTroop).sort((a, b) => fullName(a.name).localeCompare(fullName(b.name))),
         [enclosures]
     );
-    const [chosen, setChosen] = useState(rememberedTroop);
+    // All Troops to start with: every troop's missing monkeys (and Copy for
+    // WhatsApp); or one troop (remembered, as Injuries'): its session, its
+    // missing monkeys and its History
+    const [chosen, setChosen] = useState(ALL_TROOPS);
+    // (All Troops: Camelot's missing monkeys shown, or just how many)
+    const [showBig, setShowBig] = useState(false);
     const phone = usePhone();
-    // (none chosen yet: Choose Troop)
-    const troop = troops.find((t) => t.name === chosen) ?? null;
+    const all = chosen === ALL_TROOPS;
+    const troop = all ? null : (troops.find((t) => t.name === chosen) ?? null);
+    // (the troops with an enclosure: every monitored troop, so not the
+    // Bandits, a wild troop)
+    const monitored = troops;
     // null while loading; "failed"; or the sessions
     const [sessions, setSessions] = useState(null);
     // Sightings between sessions (Mark As Seen): the last year's
@@ -1260,8 +1293,8 @@ export default function MonitoringRecordsPage({ monkeys = [], enclosures = [], s
     const [lastMoves, setLastMoves] = useState({});
     // (and who's muted: Mute Alerts)
     const [mutedIds, setMutedIds] = useState(new Set());
-    const memberKey = troopMonkeys(monkeys, troop)
-        .all.map((m) => m.id)
+    const memberKey = (all ? monitored : [troop])
+        .flatMap((t) => troopMonkeys(monkeys, t).all.map((m) => m.id))
         .join(",");
     useEffect(() => {
         const ids = memberKey ? memberKey.split(",").map(Number) : [];
@@ -1330,16 +1363,30 @@ export default function MonitoringRecordsPage({ monkeys = [], enclosures = [], s
     const stages = troopStages(troops, sessions, MONITORED_SECTIONS, today);
     const sinceLast = (t) => (latest.has(t.id) ? daysBetween(latest.get(t.id), today) : Infinity);
     const history = troop ? troopSessions(sessions, troop.id) : [];
-    // The troop's monkeys, and who's missing (not seen in their last
-    // session, nor since)
+    // A troop's monkeys who are missing (not seen in their last session, nor
+    // since; in an introcage or Sickbay: seen every day, never missing)
+    const missingIn = (t) =>
+        troopMonkeys(monkeys, t)
+            .all.map((m) => ({
+                monkey: m,
+                record: sightingRecord(troopSessions(sessions, t.id), m.id, spots, { daily: seenDaily(m), back: lastMoves[m.id], today }),
+            }))
+            .filter((m) => m.record.missed > 0 && !mutedIds.has(m.monkey.id))
+            .sort((a, b) => a.monkey.name.localeCompare(b.monkey.name));
     const members = troopMonkeys(monkeys, troop).all;
-    // (in an introcage or Sickbay: seen every day, never missing)
-    const missing = members
-        .map((m) => ({
-            monkey: m,
-            record: sightingRecord(history, m.id, spots, { daily: seenDaily(m), back: lastMoves[m.id], today }),
-        }))
-        .filter((m) => m.record.missed > 0 && !mutedIds.has(m.monkey.id));
+    const missing = troop ? missingIn(troop) : [];
+    // All Troops: each troop's, and the WhatsApp list
+    const allMissing = all ? monitored.map((t) => ({ troop: t, list: missingIn(t) })).filter((g) => g.list.length) : [];
+    const allMissingText = all
+        ? missingWhatsApp(
+              // (Camelot: how many, as on the page)
+              allMissing.map((g) => ({
+                  troop: fullName(g.troop.name),
+                  names: g.troop.name === BIG_TROOP ? [`${g.list.length} missing`] : g.list.map((m) => m.monkey.name),
+              })),
+              today
+          )
+        : null;
     // The History: the sessions and the troop's sightings between them,
     // newest first (a sighting before a session on the same day)
     const memberIds = new Set(members.map((m) => m.id));
@@ -1449,13 +1496,14 @@ export default function MonitoringRecordsPage({ monkeys = [], enclosures = [], s
                 <label className="IntegrationPage-choose SectionsPage-troop">
                     <span>New Monitoring Session</span>
                     <select
-                        value={troop?.name ?? ""}
+                        value={all ? ALL_TROOPS : (troop?.name ?? "")}
                         onChange={(e) => {
                             setChosen(e.target.value);
-                            rememberTroop(e.target.value);
+                            if (e.target.value !== ALL_TROOPS) rememberTroop(e.target.value);
                         }}
                     >
-                        {!troop && (
+                        <option value={ALL_TROOPS}>All Troops (Missing)</option>
+                        {!all && !troop && (
                             <option value="" disabled>
                                 Choose Troop
                             </option>
@@ -1473,6 +1521,12 @@ export default function MonitoringRecordsPage({ monkeys = [], enclosures = [], s
                         ))}
                     </select>
                 </label>
+                {/* All Troops: Copy for WhatsApp, in Start's place */}
+                {all && allMissingText && (
+                    <span className="Monitoring-inProgressButtons">
+                        <CopyForWhatsApp text={allMissingText} />
+                    </span>
+                )}
                 {canEnter && troop && (
                     <span className="Monitoring-inProgressButtons">
                         <button
@@ -1524,6 +1578,55 @@ export default function MonitoringRecordsPage({ monkeys = [], enclosures = [], s
                     {problem}
                 </p>
             )}
+
+            {/* All Troops: every troop's missing monkeys, by troop, then the
+                list for WhatsApp */}
+            {all &&
+                (allMissing.length ? (
+                    <section className="Monitoring-missing Monitoring-allMissing" aria-label="All Missing">
+                        <h2 className="RecordsPage-subhead">Missing</h2>
+                        {allMissing.map(({ troop: t, list }) => {
+                            // (Camelot, the big troop: how many, the names
+                            // folded away until Show)
+                            const folded = t.name === BIG_TROOP && !showBig;
+                            return (
+                                <Fragment key={t.id}>
+                                    <h3 className="Monitoring-missingTroop">
+                                        {fullName(t.name)}
+                                        {t.name === BIG_TROOP && (
+                                            <>
+                                                <span className="Monitoring-missingCount"> · {list.length} missing</span>
+                                                <button
+                                                    type="button"
+                                                    className="Modal-edit is-blue-outline Monitoring-showBig"
+                                                    aria-expanded={showBig}
+                                                    onClick={() => setShowBig((v) => !v)}
+                                                >
+                                                    {showBig ? "Hide" : "Show"}
+                                                </button>
+                                            </>
+                                        )}
+                                    </h3>
+                                    {!folded && (
+                                        <ul aria-label={`Missing in ${fullName(t.name)}`}>
+                                            {list.map(({ monkey, record }) => (
+                                                <MissingItem
+                                                    key={monkey.id}
+                                                    monkey={monkey}
+                                                    record={record}
+                                                    canMark={canEnter}
+                                                    onMark={(values) => markSeen(monkey.id, values)}
+                                                />
+                                            ))}
+                                        </ul>
+                                    )}
+                                </Fragment>
+                            );
+                        })}
+                    </section>
+                ) : (
+                    <p className="RecordsPage-none">No missing monkeys in any troop.</p>
+                ))}
 
             {/* Missing: not seen in their last session (Mark As Seen: editors and admins) */}
             {troop && missing.length > 0 && (

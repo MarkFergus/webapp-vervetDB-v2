@@ -1,7 +1,7 @@
 // Records → Sections → Monitoring: Start Session (the briefing), then after
 // the walk the checks and the checklist, Finish Session, the alerts and the
 // WhatsApp summary; the History; who can do what
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import RecordsPage from "./RecordsPage";
 import {
@@ -66,8 +66,14 @@ const today = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-const open = (staff = EDITOR) =>
-    render(<RecordsPage route="records/sections/monitoring" monkeys={MONKEYS} enclosures={ENCLOSURES} staff={staff} />);
+// (it opens on All Troops: then the troop remembered, Skunkey, as staff
+// would pick it)
+const open = async (staff = EDITOR) => {
+    const page = render(<RecordsPage route="records/sections/monitoring" monkeys={MONKEYS} enclosures={ENCLOSURES} staff={staff} />);
+    const troop = localStorage.getItem("vervetdb-sections-troop");
+    if (troop) fireEvent.change(await screen.findByLabelText("New Monitoring Session"), { target: { value: troop } });
+    return page;
+};
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -89,17 +95,58 @@ beforeEach(() => {
 
 afterAll(() => localStorage.removeItem("vervetdb-sections-troop"));
 
-test("no troop chosen yet: Choose Troop, and no History until there is", async () => {
+test("All Troops to start with: every troop's missing monkeys, by troop, and Copy for WhatsApp; a troop for its History", async () => {
     const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue();
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     localStorage.removeItem("vervetdb-sections-troop");
-    open();
+    await open();
     const picker = await screen.findByLabelText("New Monitoring Session");
-    expect(picker).toHaveDisplayValue("Choose Troop");
+    expect(picker).toHaveDisplayValue("All Troops (Missing)");
     expect(screen.queryByRole("button", { name: "Start Session" })).toBeNull();
     expect(screen.queryByRole("heading", { name: /Troop History/ })).toBeNull();
+    // (Skunkey's Malawi: not seen in the last 2 sessions)
+    const all = await screen.findByRole("region", { name: "All Missing" });
+    expect(within(all).getByRole("heading", { level: 3, name: "Skunkey" })).toBeInTheDocument();
+    expect(within(all).getByRole("list", { name: "Missing in Skunkey" })).toHaveTextContent("Malawi");
+    // (Copy for WhatsApp: in Start's place by the picker; no preview)
+    expect(within(all).queryByLabelText("WhatsApp summary")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Copy for WhatsApp" }));
+    expect(writeText.mock.calls[0][0]).toMatch(/^\*Missing Monkeys \d\d\/\d\d\*\n\nSkunkey: Malawi$/);
+    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
     await user.selectOptions(picker, "Goliath");
     expect(screen.getByRole("heading", { name: "Goliath Troop History" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start Session" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "All Missing" })).toBeNull();
+});
+
+test("All Troops: Camelot's missing monkeys just counted, names folded away until Show (and counted in WhatsApp)", async () => {
+    const user = userEvent.setup();
+    localStorage.removeItem("vervetdb-sections-troop");
+    const camelot = [21, 22, 23].map((id) => ({ ...base, id, name: `Cam ${id}`, troop: "Camelot", enclosure: "Camelot" }));
+    loadMonitoringSessions.mockResolvedValue([
+        ...PAST,
+        { ...finished(40, "2026-10-28", { 21: false, 22: false, 23: true }), enclosureId: 6 },
+    ]);
+    render(
+        <RecordsPage
+            route="records/sections/monitoring"
+            monkeys={[...MONKEYS, ...camelot]}
+            enclosures={[...ENCLOSURES, place(6, "Camelot", "troop")]}
+            staff={EDITOR}
+        />
+    );
+    const all = await screen.findByRole("region", { name: "All Missing" });
+    expect(within(all).getByRole("heading", { level: 3, name: /Camelot/ })).toHaveTextContent("Camelot · 2 missing");
+    expect(within(all).queryByRole("list", { name: "Missing in Camelot" })).toBeNull();
+    const writeText = vi.fn().mockResolvedValue();
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await user.click(screen.getByRole("button", { name: "Copy for WhatsApp" }));
+    expect(writeText.mock.calls[0][0]).toMatch(/\nCamelot: 2 missing\nSkunkey: Malawi$/);
+    await user.click(within(all).getByRole("button", { name: "Show" }));
+    expect(within(all).getByRole("list", { name: "Missing in Camelot" })).toHaveTextContent("Cam 21");
+    await user.click(within(all).getByRole("button", { name: "Hide" }));
+    expect(within(all).queryByRole("list", { name: "Missing in Camelot" })).toBeNull();
 });
 
 test("Sections: Monitoring, Injuries, Deworming, then Feeding", () => {
@@ -122,7 +169,7 @@ test("a whole session: Start (the briefing), the checks and checklist, Finish, t
         id: 20, enclosureId: 1, date: today(), status: "in_progress", foodUsed: null, fence: null, waters: null, food: null,
         notes: "", startedBy: "u-1", startedByName: "Sam", startedAt: new Date().toISOString(), finishedAt: null, sightings: [],
     });
-    open();
+    await open();
     // The History: newest first, compact, with ⚠ for a problem
     expect(await screen.findByLabelText("New Monitoring Session")).toHaveValue("Skunkey");
     expect(screen.getByRole("heading", { name: "Skunkey Troop History" })).toBeInTheDocument();
@@ -240,7 +287,7 @@ test("the same troop twice in a day: asks first", async () => {
         ...PAST,
     ]);
     finishMonitoringSession.mockResolvedValue(finished(30, today(), { 1: true, 2: true, 3: true, 4: true }));
-    open();
+    await open();
     await user.click(await screen.findByRole("button", { name: "Continue Session" }));
     for (const [group, word] of [["Fence", "Good"], ["Waters", "Good"], ["Food", "Good"]]) {
         await user.click(within(screen.getByRole("group", { name: group })).getByRole("button", { name: word }));
@@ -262,7 +309,7 @@ test("no connection at Finish: nothing lost, kept on the phone until it's saved"
     const inProgress = { ...finished(30, "2026-10-30", {}, { startedBy: "u-1" }), status: "in_progress", finishedAt: null };
     loadMonitoringSessions.mockResolvedValue([inProgress, ...PAST]);
     finishMonitoringSession.mockRejectedValueOnce(Object.assign(new Error("Couldn't save right now."), { offline: true }));
-    const { unmount } = open();
+    const { unmount } = await open();
     await user.click(await screen.findByRole("button", { name: "Continue Session" }));
     for (const [group, word] of [["Fence", "Low"], ["Waters", "Good"], ["Food", "Good"]]) {
         await user.click(within(screen.getByRole("group", { name: group })).getByRole("button", { name: word }));
@@ -272,7 +319,7 @@ test("no connection at Finish: nothing lost, kept on the phone until it's saved"
     expect(await screen.findByRole("alert")).toHaveTextContent("No connection right now. Everything entered is kept on this phone");
     // (the tab closed, then opened again: all still there)
     unmount();
-    open();
+    await open();
     await user.click(await screen.findByRole("button", { name: "Continue Session" }));
     expect(within(screen.getByRole("group", { name: "Fence" })).getByRole("button", { name: "Low" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("checkbox", { name: /Malawi/ })).toBeChecked();
@@ -290,7 +337,7 @@ test("the top: troops at their stages, just a list; maintenance staff can't star
         finished(31, today(), { 1: true, 2: false }, { finishedAt: new Date().toISOString(), startedByName: "Sam" }),
         ...PAST,
     ]);
-    const { unmount } = open();
+    const { unmount } = await open();
     const top = await screen.findByRole("region", { name: "Troops" });
     expect(top).toHaveTextContent(/Goliath · started .* by Jo/);
     expect(top).toHaveTextContent(/Skunkey · Today · \d\d:\d\d · Sam/);
@@ -298,7 +345,7 @@ test("the top: troops at their stages, just a list; maintenance staff can't star
     expect(within(top).queryByText(/26th Oct/)).toBeNull();
     expect(within(top).queryByRole("button")).toBeNull();
     unmount();
-    open({ canSee: true, canAdd: false, userId: "u-2", isAdmin: false });
+    await open({ canSee: true, canAdd: false, userId: "u-2", isAdmin: false });
     await screen.findByRole("list", { name: "History" });
     expect(screen.queryByRole("button", { name: "Start Session" })).toBeNull();
 });
@@ -347,7 +394,7 @@ test("two injuries: choose which to update or mark Healed; healed leaves the lis
     loadMonitoringSessions.mockResolvedValue([{ ...finished(20, today(), {}), status: "in_progress", finishedAt: null, startedBy: "u-1" }, ...PAST]);
     addInjuryUpdate.mockImplementation(async (_id, { date, details }) => ({ id: 8, date, details, loggedBy: "u-1" }));
     setInjuryHealed.mockImplementation(async (id) => ({ ...injury(id, "Cut on left arm"), healedOn: today() }));
-    open();
+    await open();
     await user.click(await screen.findByRole("button", { name: /^Continue/ }));
     const row = () => screen.getByLabelText("Paradise seen").closest("li");
     expect(await within(row()).findByText("2 Injuries")).toBeInTheDocument();
@@ -383,7 +430,7 @@ test("the list: a session entered late shows its own date, and when it was enter
     const twoDaysAgo = new Date(Date.now() - 2 * 86400000);
     const date = `${twoDaysAgo.getFullYear()}-${String(twoDaysAgo.getMonth() + 1).padStart(2, "0")}-${String(twoDaysAgo.getDate()).padStart(2, "0")}`;
     loadMonitoringSessions.mockResolvedValue([finished(31, date, { 1: true }, { finishedAt: new Date().toISOString(), startedByName: "Sam" })]);
-    open();
+    await open();
     const list = await screen.findByRole("list", { name: "Troops" });
     expect(list).toHaveTextContent(/Skunkey · .* · entered today · Sam/);
 });
@@ -391,7 +438,7 @@ test("the list: a session entered late shows its own date, and when it was enter
 test("the History: tap a session for its summary again", async () => {
     const user = userEvent.setup();
     loadSessionNotes.mockResolvedValue([{ monkeyId: 3, text: "eye looks sore", kind: "update", at: "x" }]);
-    open();
+    await open();
     const history = await screen.findByRole("list", { name: "History" });
     await user.click(within(history).getAllByRole("button")[0]);
     await waitFor(() => expect(screen.getByLabelText("WhatsApp summary").textContent).toContain("🐒 Paradise eye looks sore"));
@@ -408,7 +455,7 @@ test("an opened History session: Edit, then copy and delete as icons on the righ
     const writeText = vi.fn().mockResolvedValue();
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     deleteMonitoringSession.mockResolvedValue();
-    const { unmount } = open();
+    const { unmount } = await open();
     // (an editor who didn't run it: copy only)
     let history = await screen.findByRole("list", { name: "History" });
     await user.click(within(history).getAllByRole("button")[0]);
@@ -418,7 +465,7 @@ test("an opened History session: Edit, then copy and delete as icons on the righ
     expect(screen.queryByRole("button", { name: "Copy for WhatsApp" })).toHaveClass("Monitoring-icon");
     unmount();
 
-    open({ ...EDITOR, isAdmin: true });
+    await open({ ...EDITOR, isAdmin: true });
     history = await screen.findByRole("list", { name: "History" });
     await user.click(within(history).getAllByRole("button")[0]);
     await waitFor(() => expect(screen.getByLabelText("WhatsApp summary")).toBeInTheDocument());
@@ -445,7 +492,7 @@ test("by the troop picker: Continue Session and Cancel Session for your own", as
         { ...finished(30, today(), {}, { startedBy: "u-1" }), status: "in_progress", finishedAt: null, startedByName: "Sam" },
         ...PAST,
     ]);
-    open();
+    await open();
     const bar = (await screen.findByRole("button", { name: "Continue Session" })).closest(".SectionsPage-bar");
     expect(within(bar).queryByRole("button", { name: "Start Session" })).toBeNull();
     await user.click(within(bar).getByRole("button", { name: "Cancel Session" }));
@@ -471,6 +518,7 @@ test("phones: D&D in the troop picker, and Continue / Cancel without \"Session\"
                 staff={EDITOR}
             />
         );
+        fireEvent.change(await screen.findByLabelText("New Monitoring Session"), { target: { value: "Skunkey" } });
         expect(await screen.findByRole("button", { name: "Continue" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
         expect(within(screen.getByLabelText("New Monitoring Session")).getByRole("option", { name: /^D&D/ })).toBeInTheDocument();
@@ -494,7 +542,7 @@ test("the +: no Update for a monkey without an injury; a condition saved for the
         { ...finished(30, today(), {}, { startedBy: "u-1" }), status: "in_progress", finishedAt: null, startedByName: "Sam" },
         ...PAST,
     ]);
-    open();
+    await open();
     await user.click(await screen.findByRole("button", { name: "Continue Session" }));
     const rox = screen.getByLabelText("Daisy Mae seen").closest("li");
     await user.click(within(rox).getByRole("button", { name: "Add for Daisy Mae" }));
@@ -515,7 +563,7 @@ test("Missing: Mark As Seen ticks a monkey off between sessions; it shows in the
     startMonitoringSession.mockResolvedValue({
         ...finished(21, today(), {}), status: "in_progress", finishedAt: null, startedBy: "u-1", startedByName: "Sam",
     });
-    open();
+    await open();
     // (Malawi: missed the last 2 sessions)
     const missing = await screen.findByRole("region", { name: "Missing" });
     expect(within(missing).getByText(/Not seen last 2 sessions · last seen 12th Oct$/)).toBeInTheDocument();
@@ -538,7 +586,7 @@ test("Missing: Mark As Seen ticks a monkey off between sessions; it shows in the
 });
 
 test("Missing: only editors and admins can Mark As Seen", async () => {
-    open({ canSee: true, canAdd: false, userId: "u-2", isAdmin: false });
+    await open({ canSee: true, canAdd: false, userId: "u-2", isAdmin: false });
     const missing = await screen.findByRole("region", { name: "Missing" });
     expect(within(missing).getByText("Malawi")).toBeInTheDocument();
     expect(within(missing).queryByRole("button", { name: /Mark .* As Seen/ })).toBeNull();
@@ -560,6 +608,7 @@ test("the checklist goes by where monkeys are now; Sickbay's are ticked (seen th
               : m
     );
     render(<RecordsPage route="records/sections/monitoring" monkeys={monkeys} enclosures={ENCLOSURES} staff={EDITOR} />);
+    fireEvent.change(await screen.findByLabelText("New Monitoring Session"), { target: { value: "Skunkey" } });
     await user.click(await screen.findByRole("button", { name: "Continue Session" }));
     // (no Must See or Not Seen for a monkey in Sickbay or an introcage: seen every day)
     const briefing = await screen.findByRole("region", { name: "Briefing" });
@@ -603,7 +652,7 @@ test("Mute Alerts: never flagged or listed as missing, but still counted and nam
     loadMonitoringFor.mockImplementation(async (ids) => (ids.includes(1) ? { 1: { conditionCheck: false, notes: "", alertsMuted: true } } : {}));
     const inProgress = { ...finished(32, "2026-10-30", {}, { startedBy: "u-1" }), status: "in_progress", finishedAt: null };
     loadMonitoringSessions.mockResolvedValue([inProgress, ...PAST]);
-    open();
+    await open();
     // (no Missing list for her; the History still counts her and names her)
     const history = await screen.findByRole("list", { name: "History" });
     await waitFor(() => expect(loadMonitoringFor).toHaveBeenCalled());

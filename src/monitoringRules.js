@@ -170,6 +170,18 @@ export function prioritySeenLine(names) {
     return `${joinNames(names)}${all} seen`;
 }
 
+// Every troop's missing monkeys, for WhatsApp (All Troops):
+//   *Missing Monkeys 04/11*
+//
+//   Gismo: Basie, Pumpkin
+//   Goliath: Fritza
+// groups: [{ troop (its name, as shown), names }], in order; today:
+// "2026-11-04" → null with nobody missing
+export function missingWhatsApp(groups, today) {
+    const lines = groups.filter((g) => g.names.length).map((g) => `${g.troop}: ${g.names.join(", ")}`);
+    return lines.length ? [`*Missing Monkeys ${slashDate(today)}*`, "", ...lines].join("\n") : null;
+}
+
 // A session's Healed entry (an injury update, "Healed" or "Healed: …"):
 // left out of the WhatsApp summary
 export const isHealedNote = (n) => n.kind === "update" && /^Healed(:|$)/.test(n.text ?? "");

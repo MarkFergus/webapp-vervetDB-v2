@@ -243,6 +243,21 @@ export function expectedSession(events, groups, sheets, groupKey, startDate) {
     return { session: nextSession(sheets, groupKey), extra: false, date: null };
 }
 
+// The main dewormings since the usual one (newest-first history) still
+// without their F/U, oldest first: each F/U goes with the earliest main
+// before it still without one
+function waitingFor(history, usual) {
+    const waiting = [];
+    for (const h of history.filter((x) => x.start >= usual.start).reverse()) {
+        if (!isFollowUp(h.session)) waiting.push(h);
+        else {
+            const paired = waiting.findIndex((m) => m.start < h.start);
+            if (paired >= 0) waiting.splice(paired, 1);
+        }
+    }
+    return waiting;
+}
+
 // The Schedule: Outlook's dewormings, read, against vervetDB's lists
 //   events: [{ uid, title, startsOn }]; groups: dewormingGroups'; sheets:
 //   the deworming lists; today: "YYYY-MM-DD"
@@ -320,19 +335,22 @@ export function scheduleOf(events, groups, sheets, today, overdueFrom = OVERDUE_
         return main ? { session: main.session, date: main.start } : null;
     };
 
-    // Unscheduled: a group with nothing coming up in Outlook, nothing
-    // overdue there, and no list in progress (not approved yet): what's
-    // next, from its past dewormings (lists, or past Outlook dates: those
-    // before vervetDB were done on paper). Each main deworming since the
-    // usual one (an extra too) needs its F/U, 14 days after its last day
-    // (each F/U goes with the earliest main before it still without one);
-    // then the next main, 3 months after the usual one started.
+    // Unscheduled: a group with no list in progress (not approved yet):
+    // what's next, from its past dewormings (lists, or past Outlook dates:
+    // those before vervetDB were done on paper). Each main deworming since
+    // the usual one (an extra too) always needs its F/U, 14 days after its
+    // last day (each F/U goes with the earliest main before it still
+    // without one), even with a later deworming already in Outlook: unless
+    // that F/U is in Outlook itself. With nothing coming up or overdue in
+    // Outlook at all: then the next main, 3 months after the usual one
+    // started.
     const unscheduled = [];
     for (const group of groups) {
         const key = group.key;
         if (group.monkeys && !group.monkeys.length) continue;
-        if (due.some((e) => e.groupKey === key) || overdue.some((e) => e.groupKey === key)) continue;
         if (sheets.some((s) => s.groupKey === key && s.status !== "approved")) continue;
+        // (something in Outlook, coming up or overdue: only a missing F/U)
+        const booked = [...due, ...overdue].filter((e) => e.groupKey === key);
         const add = (session, date, extra = false) =>
             unscheduled.push({
                 groupKey: key,
@@ -344,6 +362,21 @@ export function scheduleOf(events, groups, sheets, today, overdueFrom = OVERDUE_
             });
         const history = historyOf(key, today);
         const usual = history.find((h) => !h.extra && !isFollowUp(h.session));
+        if (booked.length) {
+            // (not an overdue Outlook date: it hasn't happened, so no F/U yet)
+            const done = history.filter(
+                (h) => !overdue.some((e) => e.groupKey === key && e.session === h.session && e.date === h.start)
+            );
+            const lastUsual = done.find((h) => !h.extra && !isFollowUp(h.session));
+            if (!lastUsual) continue;
+            for (const main of waitingFor(done, lastUsual)) {
+                const fu = `${main.session}_fu`;
+                // (that F/U's in Outlook, from the main's first day on)
+                if (booked.some((e) => e.session === fu && e.date > main.start)) continue;
+                add(fu, addTo(main.lastDay, { days: FOLLOW_UP_DAYS }), main.extra);
+            }
+            continue;
+        }
         if (!usual) {
             const last = history[0];
             if (!last) add("6_month", null);
@@ -353,14 +386,7 @@ export function scheduleOf(events, groups, sheets, today, overdueFrom = OVERDUE_
             }
             continue;
         }
-        const waiting = [];
-        for (const h of history.filter((x) => x.start >= usual.start).reverse()) {
-            if (!isFollowUp(h.session)) waiting.push(h);
-            else {
-                const paired = waiting.findIndex((m) => m.start < h.start);
-                if (paired >= 0) waiting.splice(paired, 1);
-            }
-        }
+        const waiting = waitingFor(history, usual);
         if (waiting.length) {
             for (const main of waiting) add(`${main.session}_fu`, addTo(main.lastDay, { days: FOLLOW_UP_DAYS }), main.extra);
         } else {

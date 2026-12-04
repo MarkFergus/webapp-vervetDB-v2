@@ -1187,3 +1187,30 @@
     color: var(--amber-text);
     font-weight: 600;
 }
+
+/* All Troops: each troop's name above its missing monkeys */
+.Monitoring-missingTroop {
+    margin: 14px 0 6px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+
+/* All Troops: Camelot's count, and Show / Hide beside it */
+.Monitoring-missingTroop {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.Monitoring-missingCount {
+    font-weight: 400;
+    color: var(--text-2);
+}
+
+.Modal-edit.Monitoring-showBig {
+    height: 28px;
+    margin-left: 6px;
+    padding: 0 10px;
+    font-size: 13px;
+}

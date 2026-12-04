@@ -5,7 +5,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import RecordsPage from "./RecordsPage";
 import { OpenMonkeyContext } from "./openMonkey";
-import { addInjury, addInjuryUpdate, loadCurrentInjuries, loadLeftMonkeys, loadPastInjuries, setInjuryHealed } from "./monkeyData";
+import { addInjury, addInjuryUpdate, loadConditions, loadCurrentInjuries, loadLeftMonkeys, loadPastInjuries, setInjuryHealed } from "./monkeyData";
 import { forgetLeftMonkeys } from "./leftMonkeys";
 
 vi.mock("./monkeyData", async (importOriginal) => ({
@@ -18,6 +18,7 @@ vi.mock("./monkeyData", async (importOriginal) => ({
     injuryUpdatesAvailable: () => true,
     addInjuryUpdate: vi.fn(),
     loadLeftMonkeys: vi.fn(async () => []),
+    loadConditions: vi.fn(async () => []),
 }));
 
 const place = (id, name, type, parentId = null) => ({ id, name, type, parentId, sortOrder: id });
@@ -63,7 +64,7 @@ beforeEach(() => {
 
 test("a troop's current injuries, by monkey (its introcages too), with their updates; the troop is remembered", async () => {
     open(EDITOR);
-    expect(screen.getByRole("heading", { level: 1, name: "Injuries" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Injuries / Conditions" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Current" })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByText("Cut 1")).toBeInTheDocument();
     expect(loadCurrentInjuries).toHaveBeenCalledWith([2, 1]);
@@ -218,4 +219,33 @@ test("Past: a monkey who's left (from this troop) keeps their healed injuries, n
     expect(screen.getByRole("link", { name: "Old Tom" })).toHaveAttribute("href", "#archived/old-tom-9");
     expect(tom.closest("li.SectionsPage-monkey")).toHaveTextContent("Deceased");
     expect(within(tom).queryByRole("button", { name: "Restore" })).toBeNull();
+});
+
+test("Conditions: by troop or all, each monkey's newest first, the last 6 months (Show Older); looking only", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    loadConditions.mockImplementation(async (ids) =>
+        [
+            { id: 1, monkeyId: 1, date: "2026-11-10", description: "Looking thin", loggedByName: "Sam" },
+            { id: 2, monkeyId: 1, date: "2026-03-01", description: "Limping", loggedByName: "Jo" },
+            { id: 3, monkeyId: 3, date: "2026-10-01", description: "Hair loss", loggedByName: "Sam" },
+        ].filter((c) => ids.includes(c.monkeyId))
+    );
+    open(EDITOR);
+    await user.click(await screen.findByRole("tab", { name: "Conditions" }));
+    // (Current / Past and New Injury: just for injuries)
+    expect(screen.queryByRole("tab", { name: "Past" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New Injury" })).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Troop"), "all");
+    const list = await screen.findByRole("list", { name: "Conditions" });
+    expect(within(list).getByRole("list", { name: "Pip's conditions" })).toHaveTextContent("Looking thin · Sam");
+    expect(within(list).getByRole("list", { name: "Rex's conditions" })).toHaveTextContent("Hair loss");
+    expect(screen.getByText("2 conditions · 2 monkeys · last 6 months")).toBeInTheDocument();
+    // (March: older than 6 months)
+    expect(screen.queryByText("Limping")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Show Older/ }));
+    expect(within(screen.getByRole("list", { name: "Pip's conditions" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+        expect.stringContaining("Looking thin"),
+        expect.stringContaining("Limping"),
+    ]);
+    expect(within(screen.getByRole("list", { name: "Conditions" })).queryByRole("button", { name: "Edit" })).toBeNull();
 });

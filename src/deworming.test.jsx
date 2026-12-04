@@ -298,18 +298,22 @@ describe("the page", () => {
             within(await screen.findByRole("region", { name }))
                 .getAllByRole("listitem")
                 .map((r) => r.textContent);
+        // (Skrow: its 6-Month on 20 Oct still needs its own F/U, even with
+        // another deworming booked: This Week)
         expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
             "Overdue",
+            "This Week",
             "November 2026",
             "No Date Yet",
             "Other Scheduled Dewormings (Admin only)",
         ]);
+        expect(await bucket("This Week")).toEqual([expect.stringMatching(/Skrow Troop 6-Month F\/U Deworming.*Not in calendar$/)]);
         expect(await bucket("Overdue")).toEqual(["MON2NOVGlobal Troop 3-Month DewormingYesterdayPrevious: none foundOverdue, date TBC"]);
         expect(await bucket("November 2026")).toEqual([
             "TUE10NOVD&D Troop 6-Month DewormingIn 7 daysPrevious: none foundReady",
             "FRI20NOVSkrow Troop 3-Month F/U DewormingIn 2 weeks · No list yetPrevious: 6-Month Deworming 20th Oct 2026",
         ]);
-        expect(screen.getByText("Not in calendar")).toHaveClass("Deworming-tag", "is-todo");
+        expect(screen.getAllByText("Not in calendar")[0]).toHaveClass("Deworming-tag", "is-todo");
         expect(await bucket("No Date Yet")).toEqual([
             "?Top Section ICs 6-Month DewormingNo past deworming foundNot in calendar",
         ]);

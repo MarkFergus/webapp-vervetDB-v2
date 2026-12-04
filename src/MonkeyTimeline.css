@@ -144,6 +144,15 @@
     --kind: var(--amber-text);
 }
 
+/* Medical records: pink (each theme's own) */
+.Timeline-entry.is-medical,
+.Timeline-entry.is-deworming,
+.Timeline-entry.is-vet,
+.Timeline-entry.is-vasectomy,
+.Timeline-entry.is-microchip {
+    --kind: var(--pink-2);
+}
+
 .Timeline-dot {
     display: flex;
     align-items: center;

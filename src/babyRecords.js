@@ -62,8 +62,8 @@ export const RECORD_KINDS = {
     },
     injuries: {
         id: "injuries",
-        title: "Injuries",
-        hint: "View each troop's current injuries, and those healed in the last 6 months.",
+        title: "Injuries / Conditions",
+        hint: "View each troop's current injuries, those healed in the last 6 months, and their conditions.",
     },
     deworming: {
         id: "deworming",

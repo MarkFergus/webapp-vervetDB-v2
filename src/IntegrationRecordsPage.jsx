@@ -117,13 +117,17 @@ function ReportsPage({ monkeys, canEnter }) {
     );
 }
 
-// How many of a monkey's reports show before Show All
-const REPORTS_AT_FIRST = 3;
+// How many of a monkey's reports show before Show More
+const REPORTS_AT_FIRST = 2;
 
 // View: each monkey being integrated with their past reports, newest first;
 // the monkey with the most recent report at the top (none yet: at the end)
+// View: the last VIEW_MONTHS' reports, every integration's (going on, or
+// ended in that time), by monkey; one going on with none yet shows too
+export const VIEW_MONTHS = 3;
 function ReportsView({ monkeys }) {
-    const { list } = useIntegrations();
+    const [since] = useState(() => monthsBefore(dayText(new Date()), VIEW_MONTHS));
+    const { list } = useIntegrations(since);
     const ready = Array.isArray(list);
     // null: loading; "failed"; or { monkeyId: [reports] }
     const [reports, setReports] = useState(null);
@@ -150,18 +154,24 @@ function ReportsView({ monkeys }) {
         return <p className="RecordsPage-none RecordsPage-problem">Couldn't load the reports. Please check your connection and try again.</p>;
     }
     const byId = (id) => monkeys.find((m) => m.id === id);
-    const latest = (r) => reports[r.monkey.id]?.[0]?.to ?? "";
-    const rows = list
+    // (each monkey's reports in the last VIEW_MONTHS, newest first)
+    const recent = (monkeyId) => (reports[monkeyId] ?? []).filter((r) => r.to >= since);
+    const latest = (r) => recent(r.monkey.id)[0]?.to ?? "";
+    // (one card per monkey: their integration going on, else the latest)
+    const newest = (a, b) => Number(isCurrent(b.status)) - Number(isCurrent(a.status)) || (b.startedOn ?? "").localeCompare(a.startedOn ?? "");
+    const rows = [...list]
+        .sort(newest)
+        .filter((i, n, all) => all.findIndex((x) => x.monkeyId === i.monkeyId) === n)
         .map((i) => ({ integration: i, monkey: byId(i.monkeyId) }))
-        .filter((r) => r.monkey)
+        .filter((r) => r.monkey && (isCurrent(r.integration.status) || recent(r.monkey.id).length))
         .sort((a, b) => latest(b).localeCompare(latest(a)) || a.monkey.name.localeCompare(b.monkey.name));
-    if (!rows.length) return <p className="RecordsPage-none">No integrations going on at the moment.</p>;
+    if (!rows.length) return <p className="RecordsPage-none">No integration reports in the last {VIEW_MONTHS} months.</p>;
     return (
         <>
-            <p className="RecordsPage-hint">The past reports for each monkey being integrated, newest first.</p>
+            <p className="RecordsPage-hint">The last {VIEW_MONTHS} months&rsquo; reports for each monkey, newest first.</p>
             <ul className="IntegrationPage-cards">
                 {rows.map(({ integration, monkey }) => {
-                    const own = reports[monkey.id] ?? [];
+                    const own = recent(monkey.id);
                     const all = Boolean(open[monkey.id]);
                     const shown = all ? own : own.slice(0, REPORTS_AT_FIRST);
                     return (
@@ -198,7 +208,7 @@ function ReportsView({ monkeys }) {
                                     aria-expanded={all}
                                     onClick={() => setOpen((o) => ({ ...o, [monkey.id]: !all }))}
                                 >
-                                    {all ? "Show Fewer" : `Show All (${own.length})`}
+                                    {all ? "Show Fewer" : `Show More (${own.length - REPORTS_AT_FIRST})`}
                                 </button>
                             )}
                         </li>
