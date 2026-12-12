@@ -21,6 +21,11 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.13.1",
+        date: "2026-12-12",
+        changes: ["Improved Deworming approval: no Medical record for a monkey who took no dose"],
+    },
+    {
         version: "2.13.0",
         date: "2026-12-04",
         changes: [
