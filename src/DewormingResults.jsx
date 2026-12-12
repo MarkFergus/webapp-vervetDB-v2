@@ -49,6 +49,7 @@ import {
     onDay,
     recordText,
     splitDose,
+    tookNone,
     usualDose,
 } from "./dewormingRules";
 import { dayLabel } from "./babyRecords";
@@ -1271,6 +1272,13 @@ function addDays(date, days) {
     return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 }
 
+// Approve's question: "Approve, and add 2 records to Medical?" (none: no
+// one took a dose)
+const approveQuestion = (count) =>
+    count === 0
+        ? "Approve? No one took a dose, so no records are added."
+        : `Approve, and add ${count === 1 ? "1 record" : `${count} records`} to Medical?`;
+
 // A monkey's notes, day by day: ["Day 2: got a second helping"]
 const notesOf = (line) =>
     Object.entries(line.doses ?? {})
@@ -1279,10 +1287,13 @@ const notesOf = (line) =>
 
 // Admins: each monkey's record to check (worded from its results), then
 // Approve or Send Back. The monkeys staff added are listed apart, and a
-// monkey's notes can be added to its record (e.g. an extra dose)
+// monkey's notes can be added to its record (e.g. an extra dose). A monkey
+// who took no dose gets no record (tookNone)
 export function Review({ sheet, lines, onDone }) {
     const [texts, setTexts] = useState(() =>
-        Object.fromEntries(lines.map((l) => [l.id, l.recordText ?? recordText(sheet.session, l, sheet.groupName)]))
+        Object.fromEntries(
+            lines.filter((l) => !tookNone(l)).map((l) => [l.id, l.recordText ?? recordText(sheet.session, l, sheet.groupName)])
+        )
     );
     const [approving, setApproving] = useState(false);
     const [sending, setSending] = useState(false);
@@ -1295,14 +1306,15 @@ export function Review({ sheet, lines, onDone }) {
 
     async function approve() {
         setApproving(false);
-        if (lines.some((l) => !texts[l.id]?.trim()))
-            return setProblem("Every monkey needs their record before approving.");
+        const recorded = lines.filter((l) => !tookNone(l));
+        if (recorded.some((l) => !texts[l.id]?.trim()))
+            return setProblem("Every monkey who took a dose needs their record before approving.");
         setBusy(true);
         setProblem(null);
         try {
             await approveDewormingSheet(
                 sheet.id,
-                lines.map((l) => ({ lineId: l.id, text: texts[l.id].trim() }))
+                recorded.map((l) => ({ lineId: l.id, text: texts[l.id].trim() }))
             );
             // (it's approved either way: if this fails, the sheet says it wasn't
             // emailed, with Email Sheet to try again)
@@ -1333,7 +1345,7 @@ export function Review({ sheet, lines, onDone }) {
             <h3 className="RecordsPage-subhead">Review</h3>
             <p className="Deworming-meta">
                 Check each monkey's record against the results and the photo. Approving adds them to each monkey's
-                Medical records.
+                Medical records (none for a monkey who took no dose).
             </p>
             {[
                 [listed, null],
@@ -1346,20 +1358,31 @@ export function Review({ sheet, lines, onDone }) {
                             <ul className="Deworming-records">
                                 {group.map((l) => (
                                     <li key={l.id}>
-                                        <label className="IntegrationPage-choose">
-                                            <span>
-                                                {l.name}
-                                                <AddedTag line={l} />
-                                                {l.addedByName ? ` by ${l.addedByName}` : ""}
-                                            </span>
-                                            <input
-                                                type="text"
-                                                maxLength={1000}
-                                                value={texts[l.id] ?? ""}
-                                                onChange={(e) => setTexts({ ...texts, [l.id]: e.target.value })}
-                                            />
-                                        </label>
-                                        {notesOf(l).map((n) => (
+                                        {tookNone(l) ? (
+                                            <p className="Deworming-reviewNone">
+                                                <span>
+                                                    {l.name}
+                                                    <AddedTag line={l} />
+                                                    {l.addedByName ? ` by ${l.addedByName}` : ""}
+                                                </span>
+                                                <span className="Deworming-reviewNoneText">Not taken: no record added</span>
+                                            </p>
+                                        ) : (
+                                            <label className="IntegrationPage-choose">
+                                                <span>
+                                                    {l.name}
+                                                    <AddedTag line={l} />
+                                                    {l.addedByName ? ` by ${l.addedByName}` : ""}
+                                                </span>
+                                                <input
+                                                    type="text"
+                                                    maxLength={1000}
+                                                    value={texts[l.id] ?? ""}
+                                                    onChange={(e) => setTexts({ ...texts, [l.id]: e.target.value })}
+                                                />
+                                            </label>
+                                        )}
+                                        {!tookNone(l) && notesOf(l).map((n) => (
                                             <p key={n} className="Deworming-reviewNote">
                                                 {n}
                                                 {!texts[l.id]?.includes(n) && (
@@ -1419,7 +1442,7 @@ export function Review({ sheet, lines, onDone }) {
                         </button>
                         {approving && (
                             <ConfirmBubble
-                                question={`Approve, and add ${lines.length === 1 ? "1 record" : `${lines.length} records`} to Medical?`}
+                                question={approveQuestion(lines.filter((l) => !tookNone(l)).length)}
                                 busy={busy}
                                 onConfirm={approve}
                                 onCancel={stopApproving}

@@ -439,6 +439,12 @@ function dayList(days) {
 export const nameList = (names) =>
     names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
 
+// A monkey who took no dose at all (no full or part dose on any day): no
+// Medical record when the sheet is approved (an accidental dose always
+// counts)
+export const tookNone = (line) =>
+    line.kind !== "accidental" && !DAYS.some((d) => isFull(line, d) || PARTIALS.includes(doseOf(line, d)?.result));
+
 // A monkey's Medical record, worded from its results (the admin can change
 // it before approving):
 //   "6-Month - 1/2 tab Milbeworm, one dose only"

@@ -901,7 +901,7 @@ function SheetView({ sheet, monkeys, enclosures, canPrepare, canRecord, onEdit, 
                     <ul className="Deworming-recordList">
                         {lines.map((l) => (
                             <li key={l.id ?? l.monkeyId}>
-                                <b>{l.name}</b> {l.recordText}
+                                <b>{l.name}</b> {l.recordText ?? "Not taken: no record added"}
                             </li>
                         ))}
                     </ul>

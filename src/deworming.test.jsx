@@ -37,6 +37,7 @@ import {
     differentScheduleText,
     recordText,
     sheetTitle,
+    tookNone,
     startingLines,
 } from "./dewormingRules";
 
@@ -731,6 +732,11 @@ describe("the records' words", () => {
             "3-Month - 1/4 tab Albendazole, not taken"
         );
     });
+    test("a monkey who took no dose at all gets no record; any part dose counts", () => {
+        expect(tookNone(withDoses(line(1, "Albendazole", "1/4 tab"), { 1: "none", 2: "skipped", 3: "none" }))).toBe(true);
+        expect(tookNone(withDoses(line(1, "Albendazole", "1/4 tab"), { 1: "none", 2: "1/4" }))).toBe(false);
+        expect(tookNone(withDoses(line(1, "Albendazole", "1/4 tab"), { 1: "full" }))).toBe(false);
+    });
 });
 
 describe("the WhatsApp summary", () => {
@@ -1123,6 +1129,7 @@ describe("completing a sheet", () => {
                     doses: { 1: { result: "full", food: "Banana" }, 2: { result: "none" } },
                 },
                 { id: 12, ...line(2, "Milbeworm", "1/2 tab", 1), doses: { 1: { result: "full", food: "JS" } } },
+                { id: 13, ...line(3, "Milbeworm", "1/2 tab", 1), doses: { 1: { result: "none" } } },
             ],
         };
         loadDewormingSheets.mockResolvedValue([submitted]);
@@ -1142,6 +1149,9 @@ describe("completing a sheet", () => {
         const review = within(screen.getByRole("region", { name: "Review" }));
         expect(review.getByLabelText("Ash")).toHaveValue("6-Month - 1/4 tab Albendazole, took one dose on Day 1 only");
         expect(review.getByLabelText("Meggy")).toHaveValue("6-Month - 1/2 tab Milbeworm, one dose only");
+        // (took no dose: no record, no box)
+        expect(review.getByText("Not taken: no record added")).toBeInTheDocument();
+        expect(review.getAllByRole("textbox")).toHaveLength(2);
         await user.clear(review.getByLabelText("Ash"));
         await user.type(review.getByLabelText("Ash"), "6-Month - 1/4 tab Albendazole, one dose only (refused Day 2)");
         await user.click(review.getByRole("button", { name: "Approve" }));

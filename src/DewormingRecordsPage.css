@@ -1189,6 +1189,22 @@
     color: var(--text-2);
 }
 
+/* Review: a monkey who took no dose (no record), name and note on one line */
+.Deworming-reviewNone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    margin: 10px 0 0;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.Deworming-reviewNoneText {
+    font-weight: 400;
+    color: var(--text-2);
+}
+
 /* Copy's moment of copying (again) */
 .Deworming-spinner {
     animation: Deworming-spin 0.8s linear infinite;
