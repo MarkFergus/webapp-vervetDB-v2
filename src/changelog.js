@@ -21,6 +21,17 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.14.0",
+        date: "2026-12-13",
+        changes: [
+            "New Weights in Records → Meds & Sickbay, and in the Full Profile's New Medical Record",
+            "Added Replace Photo and Resubmit to submitted deworming sheets",
+            "Improved Conditions in Records → Sections: latest first",
+            "Fixed Sickbay listed twice in Movement records",
+            "Fixed the arrival boxes lining up on the New Monkey form",
+        ],
+    },
+    {
         version: "2.13.1",
         date: "2026-12-12",
         changes: ["Improved Deworming approval: no Medical record for a monkey who took no dose"],
