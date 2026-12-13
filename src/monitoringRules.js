@@ -199,7 +199,7 @@ const word = (v) => String(v).replace(/_/g, " ");
 //   Victoria and Hocus both seen
 //   ⚠️ Malawi not seen for 2 sessions (since 26.10)
 //
-//   🐒 Paradise eye almost back to normal
+//   🐒 Paradise: eye almost back to normal
 //
 //   🥗 good
 //   💧 low (top trough)
@@ -240,7 +240,7 @@ export function whatsappText({
     }
     if (notes.length) {
         lines.push("");
-        for (const n of notes) lines.push(`🐒 ${n.name} ${n.text}`);
+        for (const n of notes) lines.push(`🐒 ${n.name}: ${n.text}`);
     }
     const note = (check) => (checkNotes[check]?.trim() ? ` (${checkNotes[check].trim()})` : "");
     const allGood = fence === ALL_GOOD.fence && waters === ALL_GOOD.waters && food === ALL_GOOD.food;

@@ -15,6 +15,7 @@ import {
     loadDewormingSheets,
     refreshDewormingCalendar,
     removeDewormingMonkey,
+    resubmitDewormingPhotos,
     returnDewormingSheet,
     saveDewormingResults,
     saveDewormingSheet,
@@ -57,6 +58,7 @@ vi.mock("./monkeyData", async (importOriginal) => ({
     emailDewormingSheet: vi.fn(),
     sheetPhotoData: vi.fn(),
     removeDewormingMonkey: vi.fn(),
+    resubmitDewormingPhotos: vi.fn(),
 }));
 vi.mock("@react-pdf/renderer", () => ({
     pdf: vi.fn(() => ({ toBlob: async () => new Blob(["%PDF-"]) })),
@@ -1168,6 +1170,33 @@ describe("completing a sheet", () => {
         expect(emailDewormingSheet.mock.calls[0][0]).toBe(1);
         expect(emailDewormingSheet.mock.calls[0][1]).toBeInstanceOf(Blob);
         expect(emailDewormingSheet.mock.calls[0][2]).toBe("deworming_sheet_D_D_Troop_6_Month_2026-11-03.pdf");
+    });
+
+    test("a submitted sheet: Replace Photo (editors too), the new one shown, then Resubmit", async () => {
+        const submitted = {
+            ...ready(),
+            status: "submitted",
+            submittedByName: "Sam Smith",
+            startedOn: "2026-11-03",
+            photos: ["1/old.jpg"],
+            lines: [{ id: 11, ...line(1, "Albendazole", "1/4 tab"), doses: { 1: { result: "full" } } }],
+        };
+        loadDewormingSheets.mockResolvedValue([submitted]);
+        uploadSheetPhoto.mockResolvedValue("1/new.jpg");
+        resubmitDewormingPhotos.mockResolvedValue();
+        const user = userEvent.setup();
+        open(EDITOR);
+        await user.click(await screen.findByRole("button", { name: /6-Month Deworming/ }));
+        expect(screen.queryByRole("button", { name: "Resubmit" })).toBeNull();
+        await user.upload(screen.getByLabelText("Replace Photo"), new File(["x"], "sheet.jpg", { type: "image/jpeg" }));
+        expect(await screen.findByRole("heading", { name: "New Photo" })).toBeInTheDocument();
+        // (the old one stays until Resubmit; Cancel: back to it)
+        expect(saveDewormingResults).not.toHaveBeenCalled();
+        await user.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(screen.queryByRole("heading", { name: "New Photo" })).toBeNull();
+        await user.upload(screen.getByLabelText("Replace Photo"), new File(["x"], "sheet.jpg", { type: "image/jpeg" }));
+        await user.click(await screen.findByRole("button", { name: "Resubmit" }));
+        await waitFor(() => expect(resubmitDewormingPhotos).toHaveBeenCalledWith(1, ["1/new.jpg"]));
     });
 
     test("Send Back, with a note for staff", async () => {

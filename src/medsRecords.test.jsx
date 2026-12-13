@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MedsRecordsPage from "./MedsRecordsPage";
-import { deleteVetVisit, loadVasectomies, loadVetVisits, saveVasectomy, saveVetVisit } from "./monkeyData";
+import { addWeight, deleteVetVisit, loadAllWeights, loadVasectomies, loadVetVisits, saveVasectomy, saveVetVisit, saveWeight } from "./monkeyData";
+import { gramsFromKg, weightProblem } from "./medsRules";
 import { RECORD_KINDS } from "./babyRecords";
 
 vi.mock("./monkeyData", async (importOriginal) => ({
@@ -11,6 +12,9 @@ vi.mock("./monkeyData", async (importOriginal) => ({
     deleteVetVisit: vi.fn(),
     loadVasectomies: vi.fn(),
     saveVasectomy: vi.fn(),
+    loadAllWeights: vi.fn(),
+    addWeight: vi.fn(),
+    saveWeight: vi.fn(),
 }));
 
 const THIS_YEAR = new Date().getFullYear();
@@ -47,6 +51,86 @@ beforeEach(() => {
     vi.clearAllMocks();
     loadVetVisits.mockResolvedValue([VISIT]);
     loadVasectomies.mockResolvedValue([]);
+});
+
+describe("Weights", () => {
+    const WEIGHT = { id: 5, monkeyId: 3, date: today(), grams: 4100, notes: "Before the vet", loggedBy: "u-1", loggedByName: "Sam Smith" };
+
+    test("kg typed, to the gram, kept in grams", () => {
+        expect(gramsFromKg("4.25")).toBe(4250);
+        expect(gramsFromKg("4,2")).toBe(4200);
+        expect(gramsFromKg(" 12 ")).toBe(12000);
+        expect(gramsFromKg("4.255")).toBe(4255);
+        expect(gramsFromKg("0.001")).toBe(1);
+        expect(gramsFromKg("4.2555")).toBeNull();
+        expect(gramsFromKg("0")).toBeNull();
+        expect(gramsFromKg("25")).toBeNull();
+        expect(gramsFromKg("abc")).toBeNull();
+        expect(weightProblem("")).toBe("Please enter the weight.");
+        expect(weightProblem("4.25")).toBeNull();
+    });
+
+    test("the last 6 months: the monkey, kg, details and who", async () => {
+        loadAllWeights.mockResolvedValue([WEIGHT]);
+        show("monkey-weights");
+        const list = await screen.findByRole("list", { name: "Weights" });
+        const row = within(list).getAllByRole("listitem")[0];
+        expect(row).toHaveTextContent("Daisy");
+        expect(row).toHaveTextContent("4.10 kg");
+        expect(row).toHaveTextContent("Before the vet");
+        expect(row).toHaveTextContent("Added by Sam Smith");
+        expect(screen.getByText("1 weight in the last 6 months")).toBeInTheDocument();
+    });
+
+    test("under 1 kg in grams; the third decimal place only when it's needed", async () => {
+        loadAllWeights.mockResolvedValue([
+            { ...WEIGHT, id: 6, grams: 850 },
+            { ...WEIGHT, id: 7, monkeyId: 1, grams: 4255 },
+        ]);
+        show("monkey-weights");
+        const rows = within(await screen.findByRole("list", { name: "Weights" })).getAllByRole("listitem");
+        expect(rows[0]).toHaveTextContent("850 g");
+        expect(rows[1]).toHaveTextContent("4.255 kg");
+    });
+
+    test("+ New Weight: the monkey, date and kg; one that day already: Replace? asked", async () => {
+        loadAllWeights.mockResolvedValue([WEIGHT]);
+        const { user } = show("monkey-weights");
+        await screen.findByRole("list", { name: "Weights" });
+        await user.click(screen.getByRole("button", { name: "New Weight" }));
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        expect(screen.getByText("Please choose the monkey.")).toBeInTheDocument();
+        expect(screen.getByText("Please enter the weight.")).toBeInTheDocument();
+        await user.type(screen.getByRole("searchbox", { name: "Search monkeys" }), "bru");
+        await user.click(screen.getByRole("button", { name: /Bruce/ }));
+        await user.type(screen.getByLabelText("Weight (kg)"), "5.5");
+        addWeight.mockResolvedValue(1);
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(addWeight).toHaveBeenCalledWith(1, { date: today(), grams: 5500, notes: "" }, false));
+
+        // (Daisy has one today)
+        await user.click(await screen.findByRole("button", { name: "New Weight" }));
+        await user.type(screen.getByRole("searchbox", { name: "Search monkeys" }), "dai");
+        await user.click(screen.getByRole("button", { name: /^Daisy/ }));
+        await user.type(screen.getByLabelText("Weight (kg)"), "4.2");
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        expect(screen.getByRole("dialog")).toHaveAccessibleName("Daisy already has a weight that day (4.10 kg). Replace it?");
+        await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm" }));
+        await waitFor(() => expect(addWeight).toHaveBeenLastCalledWith(3, { date: today(), grams: 4200, notes: "" }, true));
+    });
+
+    test("Edit (their own): the form filled in; saved", async () => {
+        loadAllWeights.mockResolvedValue([WEIGHT]);
+        const { user } = show("monkey-weights");
+        await screen.findByRole("list", { name: "Weights" });
+        await user.click(screen.getByRole("button", { name: "Edit Daisy's weight" }));
+        expect(screen.getByLabelText("Weight (kg)")).toHaveValue("4.10");
+        await user.clear(screen.getByLabelText("Weight (kg)"));
+        await user.type(screen.getByLabelText("Weight (kg)"), "4.15");
+        saveWeight.mockResolvedValue();
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(saveWeight).toHaveBeenCalledWith(5, { date: today(), grams: 4150, notes: "Before the vet" }));
+    });
 });
 
 describe("Vet Visits", () => {

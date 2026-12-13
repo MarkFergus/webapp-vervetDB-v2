@@ -221,6 +221,21 @@ test("Past: a monkey who's left (from this troop) keeps their healed injuries, n
     expect(within(tom).queryByRole("button", { name: "Restore" })).toBeNull();
 });
 
+test("Conditions: the monkey with the latest condition first", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    loadConditions.mockImplementation(async (ids) =>
+        [
+            { id: 1, monkeyId: 1, date: "2026-10-10", description: "Looking thin", loggedByName: "Sam" },
+            { id: 3, monkeyId: 3, date: "2026-11-01", description: "Hair loss", loggedByName: "Sam" },
+        ].filter((c) => ids.includes(c.monkeyId))
+    );
+    open(EDITOR);
+    await user.click(await screen.findByRole("tab", { name: "Conditions" }));
+    await user.selectOptions(screen.getByLabelText("Troop"), "all");
+    const list = await screen.findByRole("list", { name: "Conditions" });
+    expect(within(list).getAllByRole("list").map((l) => l.getAttribute("aria-label"))).toEqual(["Rex's conditions", "Pip's conditions"]);
+});
+
 test("Conditions: by troop or all, each monkey's newest first, the last 6 months (Show Older); looking only", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     loadConditions.mockImplementation(async (ids) =>

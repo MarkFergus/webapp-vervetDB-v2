@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { IconChevronDown, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
 import ConfirmBubble from "./ConfirmBubble";
 import { addRecord, deleteRecord, loadConditions, loadMonkeyWeights, loadRecords, saveRecord } from "./monkeyData";
-import { changeText, historyFor } from "./babyRecords";
+import { historyFor } from "./babyRecords";
+import { weightChange, weightText } from "./timelineRules";
 import { IntegrationForm, newReportDates } from "./IntegrationReports";
 import { summaryDate } from "./feeding";
 import { ARRIVAL_REASONS } from "./arrival";
@@ -11,7 +12,7 @@ import { SICKBAY_UNIT, placeChoices } from "./enclosures";
 import { fullName } from "./places";
 import { MAX_CHIP_NOTE, chipNumberProblem, microchipText, parseMicrochip } from "./chipRules";
 import useScrollIntoView from "./useScrollIntoView";
-import { MAX_OTHER_VET, MAX_VET_DETAILS, VASECTOMY_VETS, VET_PRACTICES, VET_REASONS } from "./medsRules";
+import { MAX_OTHER_VET, MAX_VET_DETAILS, MAX_WEIGHT_NOTE, VASECTOMY_VETS, VET_PRACTICES, VET_REASONS, gramsFromKg, weightProblem } from "./medsRules";
 import {
     amountForUnit,
     DEWORMERS,
@@ -65,6 +66,7 @@ export const SECTIONS = {
             observation: "Observation",
             vet_visit: "Vet Visit",
             vasectomy: "Vasectomy",
+            weight: "Weight",
         },
         older: { medicine: "Medicine", treatment: "Treatment" },
     },
@@ -77,7 +79,9 @@ export const SECTIONS = {
 // A Vet Visit and a Vasectomy too (vet-visits.sql: Records → Meds &
 // Sickbay), with the vet (and a visit's reason): the database adds their
 // Medical record (and a vasectomy's Vasectomised?)
-const SAVED_ELSEWHERE = { injury: 500, condition: 500, vet_visit: MAX_VET_DETAILS, vasectomy: MAX_VET_DETAILS };
+// A Weight too (the weights table, as Baby Care's: Records → Meds & Sickbay
+// → Weights), typed in kg
+const SAVED_ELSEWHERE = { injury: 500, condition: 500, vet_visit: MAX_VET_DETAILS, vasectomy: MAX_VET_DETAILS, weight: MAX_WEIGHT_NOTE };
 const VET_KINDS = ["vet_visit", "vasectomy"];
 
 // A Movement record's words, as the database writes them for a move:
@@ -100,10 +104,13 @@ export function movementPlaces(troops, enclosures, homeOf) {
     const groups = placeChoices(troops, enclosures, homeOf)
         .map((choice) => ({
             label: fullName(choice.enclosure),
+            // (once each: the Sickbay care unit has an area called Sickbay too)
             options: [
-                ...(choice.troop ? [`${fullName(choice.troop)} Troop`] : []),
-                ...(choice.enclosure === SICKBAY_UNIT ? ["Sickbay"] : []),
-                ...choice.introcages.map((c) => fullName(c.name)),
+                ...new Set([
+                    ...(choice.troop ? [`${fullName(choice.troop)} Troop`] : []),
+                    ...(choice.enclosure === SICKBAY_UNIT ? ["Sickbay"] : []),
+                    ...choice.introcages.map((c) => fullName(c.name)),
+                ]),
             ],
         }))
         .filter((group) => group.options.length);
@@ -194,7 +201,8 @@ export function useRecords(monkeyId, staff, version = 0) {
 // A monkey's weights (the Records page's: Baby Care's babies), for its
 // Medical records; loaded when staff open its page. [] until then, or if
 // there are none (or the database hasn't got them).
-export function useWeights(monkeyId, enabled) {
+//   version: a new number loads them again (one's been added)
+export function useWeights(monkeyId, enabled, version = 0) {
     const [weights, setWeights] = useState([]);
     useEffect(() => {
         if (!enabled || monkeyId == null) {
@@ -208,7 +216,7 @@ export function useWeights(monkeyId, enabled) {
         return () => {
             cancelled = true;
         };
-    }, [monkeyId, enabled]);
+    }, [monkeyId, enabled, version]);
     return weights;
 }
 
@@ -265,8 +273,8 @@ export function otherRows(section, { injuries, monkey = null, weights = [], cond
         date: w.date,
         category: "weight",
         details:
-            `${w.value.toLocaleString("en-GB")} g` +
-            (w.change === null ? "" : ` (${changeText(w.change, "g")})`) +
+            weightText(w.value) +
+            (w.change === null ? "" : ` (${weightChange(w.change)})`) +
             (w.notes ? `: ${w.notes}` : ""),
         by: `Weight by ${w.loggedByName ?? "Staff"}`,
     }));
@@ -447,6 +455,7 @@ function startValues(initial, places) {
         wormAmount: worm?.amount ?? "",
         wormUnit: worm?.unit ?? UNITS[0],
         wormDays: worm?.days ?? 3,
+        weightKg: "",
         chipNumber: chip?.number ?? "",
         chipNote: chip?.note ?? "",
         plain: initial.category === "movement" && Boolean(initial.details) && !move,
@@ -503,8 +512,10 @@ function RecordForm({ section, initial, places = [], elsewhere = [], locked = fa
     // (a Vet Visit or Vasectomy: the vet, and a visit's reason; details
     // optional)
     const vetKind = VET_KINDS.includes(values.category) && !plainOnly;
-    // (photos: a new record, not a Vet Visit or Vasectomy)
-    const photosOn = withPhotos && !VET_KINDS.includes(values.category);
+    // (a Weight: in kg, beside the date and category; details optional)
+    const weight = values.category === "weight";
+    // (photos: a new record, not a Vet Visit, Vasectomy or Weight)
+    const photosOn = withPhotos && !VET_KINDS.includes(values.category) && !weight;
     const vetChoices = values.category === "vasectomy" ? VASECTOMY_VETS : VET_PRACTICES;
     // (a Deworming record: Type and Dewormer, then Dose, Unit and Given, as
     // the deworming lists'; details optional, after)
@@ -551,6 +562,10 @@ function RecordForm({ section, initial, places = [], elsewhere = [], locked = fa
                 notes: details,
             });
             if (details.length > max) return setProblem(`Please shorten the details (${max} characters in all).`);
+        } else if (weight) {
+            const wrong = weightProblem(values.weightKg);
+            if (wrong) return setProblem(wrong);
+            if (details.length > max) return setProblem(`Please shorten the details (${max} characters at most).`);
         } else if (vetKind) {
             if (!values.vet) return setProblem("Please choose the vet.");
             if (values.vet === "other" && !values.vetOther.trim()) return setProblem("Please type the vet's name.");
@@ -566,7 +581,8 @@ function RecordForm({ section, initial, places = [], elsewhere = [], locked = fa
         try {
             const vet = vetKind ? { vet: values.vet, vetOther: values.vetOther ?? "", vetReason: values.vetReason ?? "" } : {};
             const photos = photosOn && picked.photos.length > 0 ? { photos: picked.photos } : {};
-            await onSave({ date: values.date, category: values.category, details, ...movePlaces, ...vet, ...photos });
+            const grams = weight ? { grams: gramsFromKg(values.weightKg) } : {};
+            await onSave({ date: values.date, category: values.category, details, ...movePlaces, ...vet, ...photos, ...grams });
         } catch (err) {
             setProblem(err.message);
             setBusy(false);
@@ -593,6 +609,18 @@ function RecordForm({ section, initial, places = [], elsewhere = [], locked = fa
                         ))}
                     </select>
                 </label>
+                {weight && (
+                    <label>
+                        <span>Weight (kg)</span>
+                        <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="e.g. 4.25"
+                            value={values.weightKg}
+                            onChange={set("weightKg")}
+                        />
+                    </label>
+                )}
             </div>
             {movement && (
                 <div className="Integration-dates">
@@ -736,7 +764,7 @@ function RecordForm({ section, initial, places = [], elsewhere = [], locked = fa
                 </label>
             )}
             <label>
-                <span>{movement || microchip || vetKind || deworming ? `${movement ? "Reason" : "Details"} (optional)` : "Details"}</span>
+                <span>{movement || microchip || vetKind || deworming || weight ? `${movement ? "Reason" : "Details"} (optional)` : "Details"}</span>
                 <textarea rows={4} value={text} maxLength={max} onChange={set(movement ? "reason" : microchip ? "chipNote" : "details")} />
             </label>
             <span className="Integration-count">

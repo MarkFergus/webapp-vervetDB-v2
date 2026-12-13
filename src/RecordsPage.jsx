@@ -69,7 +69,7 @@ import "./RecordsPage.css";
 // Injuries, each troop's current and past ones (SectionsRecordsPage.jsx), and
 // Deworming, the deworming sheets (DewormingRecordsPage.jsx);
 // entering: editors and admins. Meds & Sickbay: Vet Visits, Vasectomies and
-// Microchips (MedsRecordsPage.jsx; entering: editors and admins);
+// Microchips and Weights (MedsRecordsPage.jsx; entering: editors and admins);
 // Medications and Food Monitoring coming soon.
 //   route: "records", "records/baby-care", "records/baby-care/milk"…
 
@@ -93,6 +93,7 @@ const KIND_ICONS = {
     "vet-visits": IconStethoscope,
     vasectomies: IconGenderMale,
     microchips: IconCpu,
+    "monkey-weights": IconScale,
     medications: IconMedicineSyrup,
     "food-monitoring": IconApple,
 };

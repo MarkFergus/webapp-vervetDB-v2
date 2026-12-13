@@ -1441,3 +1441,9 @@
 .Deworming-found button:hover {
     background-color: var(--surface-2);
 }
+
+/* A submitted sheet's Replace Photo / New Photo + Resubmit, just under the
+   photo it replaces */
+.Deworming-replace {
+    margin-top: 8px;
+}

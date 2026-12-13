@@ -8,6 +8,7 @@ test("weights: grams up to 1 kg, then kg to 2 decimals", () => {
     expect(weightText(410)).toBe("410 g");
     expect(weightText(999)).toBe("999 g");
     expect(weightText(1000)).toBe("1.00 kg");
+    expect(weightText(4255)).toBe("4.255 kg");
     expect(weightText(2140)).toBe("2.14 kg");
     expect(weightChange(85)).toBe("+85 g");
     expect(weightChange(-1200)).toBe("−1.20 kg");
@@ -79,7 +80,7 @@ describe("the story", () => {
                 ],
             })
         );
-        expect(entries.filter((e) => e.kind === "weight").map((e) => e.text)).toEqual(["2.14 kg (+85 g)", "2.06 kg (+1.65 kg)"]);
+        expect(entries.filter((e) => e.kind === "weight").map((e) => e.text)).toEqual(["2.14 kg (+85 g)", "2.055 kg (+1.645 kg)"]);
         expect(entries.find((e) => e.kind === "arrival")).toMatchObject({ text: "Orphaned", note: "Arrival Weight: 410 g" });
     });
 

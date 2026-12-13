@@ -3061,6 +3061,61 @@ export async function loadMonkeyWeights(monkeyId) {
     }));
 }
 
+// Meds & Sickbay → Weights: every monkey's weights (an archived monkey's
+// name from the weight: staff), newest first: [{ id, monkeyId, date, grams,
+// notes, loggedBy, loggedByName, monkey }]. Throws a message to show.
+export async function loadAllWeights() {
+    const { data, error } = await fetchAll(() =>
+        supabase
+            .from("weights")
+            .select(`id, monkey_id, weigh_date, grams, notes, logged_by, logged_by_name, ${MEDS_MONKEY}`)
+            .order("weigh_date", { ascending: false })
+            .order("id", { ascending: false })
+    );
+    if (error) throw saveProblem(error);
+    return data.map((row) => ({
+        id: row.id,
+        monkeyId: row.monkey_id,
+        date: row.weigh_date,
+        grams: row.grams,
+        notes: row.notes ?? "",
+        loggedBy: row.logged_by,
+        loggedByName: row.logged_by_name,
+        monkey: medsMonkey(row),
+    }));
+}
+
+// A monkey's weight ({ date, grams, notes }): saved as Baby Care's are (with
+// no signal: sent later). replace: a weight they already have that day is
+// replaced (else it's left as it was)
+export async function addWeight(monkeyId, { date, grams, notes = "" }, replace = false) {
+    return saveBabyRecords("weights", [{ monkeyId, date, value: grams, notes: notes.trim() || null }], replace);
+}
+
+// A weight changed (admins, or whoever added it)
+export async function saveWeight(id, { date, grams, notes = "" }) {
+    const { data, error } = await supabase
+        .from("weights")
+        .update({ weigh_date: date, grams, notes: notes.trim() || null })
+        .eq("id", id)
+        .select("id");
+    if (error) {
+        console.error("Saving a weight failed:", error);
+        if (error.code === "23505") throw new Error("They already have a weight on that day.");
+        throw saveProblem(error);
+    }
+    if (!data?.length) throw new Error("The database didn't allow this. Only admins, or whoever added it, can change it.");
+}
+
+export async function deleteWeight(id) {
+    const { data, error } = await supabase.from("weights").delete().eq("id", id).select("id");
+    if (error) {
+        console.error("Deleting a weight failed:", error);
+        throw saveProblem(error);
+    }
+    if (!data?.length) throw new Error("The database didn't allow this. Only admins, or whoever added it, can delete it.");
+}
+
 // Every baby's weights, oldest first, for Statistics: [{ monkeyId, date,
 // grams }]
 export async function loadWeights() {
@@ -3361,6 +3416,22 @@ export async function saveDewormingResults(sheetId, results) {
     const needs = results.lines.map((l) => l.id);
     const { result } = await submit("deworming-results", { sheetId, results }, { status: "ready" }, { needs });
     return result.status ?? result;
+}
+
+// Replace Photo + Resubmit (editors and admins, a sheet waiting for
+// approval): its new photos instead of the old (deworming-resubmit-photo.sql).
+// Needs the database there and then; the photos (sent as they're added) go
+// first. Throws a message to show.
+export async function resubmitDewormingPhotos(sheetId, photos) {
+    await flushOutbox();
+    const { error } = await supabase.rpc("resubmit_deworming_photos", { sheet: sheetId, photos });
+    if (!error) return;
+    if (!error.code) throw new Error("Resubmit needs a connection. Please try again when there's signal.");
+    if (["PGRST202", "42883"].includes(error.code)) {
+        console.error("Resubmitting deworming failed:", error);
+        throw new Error("This isn't ready yet: supabase/deworming-resubmit-photo.sql needs to be run.");
+    }
+    throw dewormingProblem(error, "Resubmitting deworming");
 }
 
 async function sendDewormingResults(sheetId, results) {

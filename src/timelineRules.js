@@ -26,8 +26,10 @@ export function dayWords(date, thisYear = new Date().getFullYear()) {
 }
 
 // Grams up to 1 kg, then kg to 2 decimals: "850 g", "2.14 kg"
+// (to the gram: at least 2 decimal places, the 3rd when it's needed)
+export const kgNumber = (grams) => (grams / 1000).toFixed(3).replace(/0$/, "");
 export const weightText = (grams) =>
-    Math.abs(grams) < 1000 ? `${Math.abs(grams).toLocaleString("en-GB")} g` : `${(Math.abs(grams) / 1000).toFixed(2)} kg`;
+    Math.abs(grams) < 1000 ? `${Math.abs(grams).toLocaleString("en-GB")} g` : `${kgNumber(Math.abs(grams))} kg`;
 // "+85 g", "−1.20 kg", "±0 g"
 export const weightChange = (grams) => `${grams > 0 ? "+" : grams < 0 ? "−" : "±"}${weightText(grams)}`;
 

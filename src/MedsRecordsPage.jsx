@@ -2,15 +2,19 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { IconCheck, IconCopy, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
 import {
     addMicrochip,
+    addWeight,
     deleteRecord,
     deleteVasectomy,
     deleteVetVisit,
+    deleteWeight,
+    loadAllWeights,
     loadMicrochips,
     loadVasectomies,
     loadVetVisits,
     saveMicrochipRecord,
     saveVasectomy,
     saveVetVisit,
+    saveWeight,
 } from "./monkeyData";
 import {
     MAX_OTHER_VET,
@@ -19,13 +23,17 @@ import {
     VET_PRACTICES,
     VET_REASONS,
     VASECTOMY_STATUS_WORDS,
+    MAX_WEIGHT_NOTE,
     chipQuestion,
     chipsByTroop,
     vasectomyWhatsApp,
     vasectomyYears,
     vetFormProblems,
     vetName,
+    gramsFromKg,
+    weightProblem,
 } from "./medsRules";
+import { kgNumber, weightText } from "./timelineRules";
 import { intakeYears } from "./intakeReport";
 import { MAX_CHIP_NOTE, chipNumberProblem } from "./chipRules";
 import { dayText } from "./babyRecords";
@@ -49,6 +57,11 @@ import "./MedsRecordsPage.css";
 //                 is a Medical record, which adds the number to the monkey
 //                 (microchip-records.sql); editors can add them
 //                 (microchips-editors.sql), admins change and delete them
+//   Weights       + New Weight (kg, to the gram), then the last 6
+//                 months' weights, newest first. Kept in the weights table
+//                 (as Baby Care's, one a day per monkey), shown in the
+//                 monkey's Medical records; admins, or whoever added it,
+//                 change and delete them
 // Each one adds the monkey's Medical record, and a vasectomy at a vet (or a
 // vet visit for one) adds the other: the database does that
 // (supabase/vet-visits.sql). Adding: editors and admins (canEnter);
@@ -897,7 +910,232 @@ function Microchips({ monkeys, canEnter, staff, onChipChanged }) {
     );
 }
 
+// ---- Weights ----
+
+// The monkey (new only), Date and Weight (kg, to the gram) side by side, Details
+// (optional). A new one for a day they already have one: asks to replace it
+//   entry: the one being changed (its monkey stays), or none; list: every
+//   weight (to find one that day)
+function WeightForm({ monkeys, list = [], entry = null, name = "", onSave, onCancel }) {
+    const today = dayText(new Date());
+    const [monkey, setMonkey] = useState(null);
+    const [date, setDate] = useState(entry?.date ?? today);
+    const [kg, setKg] = useState(entry ? kgNumber(entry.grams) : "");
+    const [note, setNote] = useState(entry?.notes ?? "");
+    const [errors, setErrors] = useState({});
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState(null);
+    // (their weight that day, already saved: Replace?)
+    const [asking, setAsking] = useState(null);
+    const stopAsking = useCallback(() => setAsking(null), []);
+    const id = useId();
+
+    async function send(replace) {
+        setAsking(null);
+        setBusy(true);
+        try {
+            await onSave({ monkey, date, grams: gramsFromKg(kg), notes: note }, replace);
+        } catch (error) {
+            setProblem(error.message);
+            setBusy(false);
+        }
+    }
+    function save(event) {
+        event.preventDefault();
+        const found = {};
+        if (!entry && !monkey) found.monkey = "Please choose the monkey.";
+        if (!date) found.date = "Please choose the date.";
+        else if (date > today) found.date = "Not in the future, please.";
+        const wrong = weightProblem(kg);
+        if (wrong) found.kg = wrong;
+        setErrors(found);
+        setProblem(null);
+        if (Object.keys(found).length) return;
+        const monkeyId = entry ? entry.monkeyId : monkey.id;
+        const that = list.find((w) => w.monkeyId === monkeyId && w.date === date && w.id !== entry?.id);
+        if (that && entry) return setProblem("They already have a weight on that day.");
+        if (that) setAsking(`${monkey.name} already has a weight that day (${weightText(that.grams)}). Replace it?`);
+        else send(false);
+    }
+
+    const error = (field) =>
+        errors[field] && (
+            <span className="Meds-error" role="alert" id={`${id}-${field}-error`}>
+                {errors[field]}
+            </span>
+        );
+    const describe = (field) => (errors[field] ? { "aria-describedby": `${id}-${field}-error`, "aria-invalid": true } : {});
+
+    return (
+        <form className="IntegrationPage-new" onSubmit={save} noValidate>
+            <h2 className="RecordsPage-subhead">{entry ? `Edit ${name}'s Weight` : "New Weight"}</h2>
+            {!entry && (
+                <div>
+                    <MonkeyFind monkeys={monkeys} chosen={monkey} onChoose={setMonkey} label="Search monkeys" none="No monkey found." />
+                    {error("monkey")}
+                </div>
+            )}
+            <div className="Meds-fields">
+                <div className="IntegrationPage-choose">
+                    <label htmlFor={`${id}-date`}>Date</label>
+                    <input id={`${id}-date`} type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} {...describe("date")} />
+                    {error("date")}
+                </div>
+                <div className="IntegrationPage-choose">
+                    <label htmlFor={`${id}-kg`}>Weight (kg)</label>
+                    <input
+                        id={`${id}-kg`}
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="e.g. 4.25"
+                        value={kg}
+                        onChange={(e) => setKg(e.target.value)}
+                        {...describe("kg")}
+                    />
+                    {error("kg")}
+                </div>
+            </div>
+            <label className="IntegrationPage-choose">
+                <span>Details (optional)</span>
+                <textarea className="IntegrationPage-report" value={note} maxLength={MAX_WEIGHT_NOTE} onChange={(e) => setNote(e.target.value)} />
+            </label>
+            <div className="IntegrationPage-under">
+                <span />
+                <span className="IntegrationPage-count">
+                    {note.length} / {MAX_WEIGHT_NOTE}
+                </span>
+            </div>
+            <p className="RecordsPage-hint">The weight will show in the monkey&apos;s Medical records.</p>
+            {problem && (
+                <p className="RecordsPage-problem" role="alert">
+                    {problem}
+                </p>
+            )}
+            <div className="RecordsPage-actions">
+                <span className="Meds-ask">
+                    <button type="submit" className="Modal-edit is-confirm" disabled={busy}>
+                        {busy ? "Saving…" : "Save"}
+                    </button>
+                    {asking && <ConfirmBubble question={asking} danger busy={busy} onCancel={stopAsking} onConfirm={() => send(true)} />}
+                </span>
+                <button type="button" className="Modal-edit is-cancel" onClick={onCancel} disabled={busy}>
+                    Cancel
+                </button>
+            </div>
+        </form>
+    );
+}
+
+function Weights({ monkeys, canEnter, staff }) {
+    // (all of them, the last 6 months shown: Show Older for more)
+    const shown = useOlder();
+    // null (loading), [weights] or { problem }
+    const [list, setList] = useState(null);
+    const [adding, setAdding] = useState(false);
+    const [editing, setEditing] = useState(null);
+    const [version, setVersion] = useState(0);
+
+    useEffect(() => {
+        let current = true;
+        loadAllWeights()
+            .then((found) => current && setList(found))
+            .catch((error) => current && setList({ problem: error.message }));
+        return () => {
+            current = false;
+        };
+    }, [version]);
+
+    const all = Array.isArray(list) ? list : [];
+    const loaded = all.filter((w) => shown.within(w.date));
+    return (
+        <div className="Meds">
+            {canEnter && !adding && (
+                <div className="RecordsPage-tabRow">
+                    <button type="button" className="Modal-edit is-action-outline" onClick={() => setAdding(true)}>
+                        <IconPlus size={18} aria-hidden="true" />
+                        New Weight
+                    </button>
+                </div>
+            )}
+            {adding && (
+                <WeightForm
+                    monkeys={monkeys}
+                    list={all}
+                    onCancel={() => setAdding(false)}
+                    onSave={async ({ monkey, date, grams, notes }, replace) => {
+                        await addWeight(monkey.id, { date, grams, notes }, replace);
+                        setAdding(false);
+                        setVersion((v) => v + 1);
+                    }}
+                />
+            )}
+            {list === null ? (
+                <p className="RecordsPage-none">Loading…</p>
+            ) : list.problem ? (
+                <p className="RecordsPage-problem" role="alert">
+                    {list.problem}
+                </p>
+            ) : loaded.length === 0 ? (
+                <>
+                    <p className="RecordsPage-none">No weights in the last {shown.months} months.</p>
+                    <ShowOlder months={shown.months} hidden={all.length - loaded.length} onOlder={shown.older} />
+                </>
+            ) : (
+                <>
+                    <p className="SectionsPage-count">
+                        {loaded.length} {loaded.length === 1 ? "weight" : "weights"} in the last {shown.months} months
+                    </p>
+                    <ul className="Meds-list" aria-label="Weights">
+                        {loaded.map((w) => {
+                            const name = nameOf(monkeys, w);
+                            if (editing === w.id) {
+                                return (
+                                    <li key={w.id}>
+                                        <WeightForm
+                                            monkeys={monkeys}
+                                            list={all}
+                                            entry={w}
+                                            name={name}
+                                            onCancel={() => setEditing(null)}
+                                            onSave={async ({ date, grams, notes }) => {
+                                                await saveWeight(w.id, { date, grams, notes });
+                                                setEditing(null);
+                                                setVersion((n) => n + 1);
+                                            }}
+                                        />
+                                    </li>
+                                );
+                            }
+                            return (
+                                <Row
+                                    key={w.id}
+                                    onEdit={() => setEditing(w.id)}
+                                    date={w.date}
+                                    monkey={monkeyOf(monkeys, w.monkeyId)}
+                                    archived={archivedOf(monkeys, w)}
+                                    name={name}
+                                    what={weightText(w.grams)}
+                                    details={w.notes}
+                                    by={w.loggedByName}
+                                    canChange={mayChange(staff, w)}
+                                    deleteWhat={`${name}'s weight`}
+                                    onDelete={async () => {
+                                        await deleteWeight(w.id);
+                                        setList((all) => all.filter((x) => x.id !== w.id));
+                                    }}
+                                />
+                            );
+                        })}
+                    </ul>
+                    <ShowOlder months={shown.months} hidden={all.length - loaded.length} onOlder={shown.older} />
+                </>
+            )}
+        </div>
+    );
+}
+
 export default function MedsRecordsPage({ kind, monkeys = [], canEnter = false, staff = null, onChipChanged }) {
+    if (kind.id === "monkey-weights") return <Weights monkeys={monkeys} canEnter={canEnter} staff={staff} />;
     if (kind.id === "microchips") return <Microchips monkeys={monkeys} canEnter={canEnter} staff={staff} onChipChanged={onChipChanged} />;
     return kind.id === "vasectomies" ? (
         <Vasectomies monkeys={monkeys} canEnter={canEnter} staff={staff} />

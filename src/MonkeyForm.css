@@ -561,6 +561,13 @@
     color: var(--text-strong);
 }
 
+/* Arrival Date, Arrival Reason (and Condition Received): a label on two
+   lines ("Arrival Reason (required)") takes the room above, so the boxes
+   still line up, at any width */
+.MonkeyForm-row.is-lined .MonkeyForm-field > span:first-child {
+    flex-grow: 1;
+}
+
 /* Arrival Date | Arrival Reason | Condition Received: one row (the date a
    little wider, for the date box) */
 .MonkeyForm-row.is-trio {
@@ -595,11 +602,6 @@
         row-gap: 4px;
     }
 
-    /* Arrival Date and Arrival Reason: a label on two lines ("Arrival
-       Reason (required)") takes the room above, so the boxes still line up */
-    .MonkeyForm-row.is-lined .MonkeyForm-field > span:first-child {
-        flex-grow: 1;
-    }
 }
 
 /* Adding: New Arrival | Other, a segmented bar (one joined pill, so it reads

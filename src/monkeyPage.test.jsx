@@ -322,6 +322,40 @@ test("Rehabilitation's arrival row: Born Here says born at the sanctuary", () =>
     expect(orphan[0].details).toBe("Arrived at the sanctuary: Orphaned");
 });
 
+test("Medical: a Weight in kg beside the date and category; saved in the weights table", async () => {
+    const user = userEvent.setup();
+    const records = fakeRecords();
+    const weight = { add: vi.fn(async () => {}) };
+    render(<RecordList section="medical" records={records} others={[]} elsewhere={{ weight }} />);
+    await user.click(screen.getByRole("button", { name: "New Medical Record" }));
+    await user.selectOptions(screen.getByLabelText("Category"), "weight");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Please enter the weight.");
+    await user.type(screen.getByLabelText("Weight (kg)"), "4.2555");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Please enter the weight in kg");
+    await user.clear(screen.getByLabelText("Weight (kg)"));
+    await user.type(screen.getByLabelText("Weight (kg)"), "4.255");
+    // (details optional; no photos)
+    expect(screen.getByLabelText("Details (optional)")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add Photos/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(weight.add).toHaveBeenCalledWith(expect.objectContaining({ category: "weight", grams: 4255, description: "" }));
+    expect(records.add).not.toHaveBeenCalled();
+});
+
+test("Medical's weight rows: kg from 1 kg, with the change", () => {
+    const rows = otherRows("medical", {
+        injuries: { current: [], healed: [] },
+        monkey: { id: 1 },
+        weights: [
+            { monkeyId: 1, date: "2026-11-01", value: 950, notes: null, loggedByName: "Sam" },
+            { monkeyId: 1, date: "2026-12-01", value: 4250, notes: "After treatment", loggedByName: "Jo" },
+        ],
+    });
+    expect(rows.map((r) => r.details)).toEqual(expect.arrayContaining(["950 g", "4.25 kg (+3.30 kg): After treatment"]));
+});
+
 test("Medical: Vet Visit and Vasectomy too, with the vet (and reason); saved in Meds & Sickbay's tables", async () => {
     const user = userEvent.setup();
     const records = fakeRecords();
@@ -510,6 +544,16 @@ describe("a Movement typed in (historical moves): From, To, Reason (optional)", 
         const places = movementPlaces(["H&B"], enclosures, () => "H&B");
         expect(places[0]).toEqual({ label: "Holt & Barrington", options: ["Holt & Barrington Troop", "Holt & Barrington C1"] });
         expect(places.flatMap((g) => g.options)).toContain("Sickbay");
+    });
+
+    test("Sickbay once, though its care unit has an area called Sickbay too", () => {
+        const enclosures = [
+            { id: 100, name: "Sickbay", type: "care_unit", sortOrder: 1 },
+            { id: 104, name: "Sickbay", type: "area", parentId: 100, sortOrder: 1 },
+            { id: 105, name: "Sickbay Cage 1", type: "introcage", parentId: 100, sortOrder: 2 },
+        ];
+        const places = movementPlaces([], enclosures, () => null);
+        expect(places.flatMap((g) => g.options).filter((o) => o === "Sickbay")).toHaveLength(1);
     });
 });
 

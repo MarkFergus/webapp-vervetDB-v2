@@ -92,6 +92,12 @@ export const RECORD_KINDS = {
         title: "Microchips",
         hint: "Record a microchip, and see every monkey's chip by troop.",
     },
+    // (Baby Care's Weights is "weights": these are any monkey's, one at a time)
+    "monkey-weights": {
+        id: "monkey-weights",
+        title: "Weights",
+        hint: "Record a monkey's weight in kg, and see the last 6 months' weights.",
+    },
     medications: { id: "medications", title: "Medications", soon: true },
     "food-monitoring": { id: "food-monitoring", title: "Food Monitoring", soon: true },
 };
@@ -103,7 +109,7 @@ export const TEAMS = [
     { id: "baby-care", name: BABY_CARE, kinds: ["milk", "weights", "weekly-reports"] },
     { id: "integration", name: "Integration", kinds: ["current", "reports"] },
     { id: "maintenance", name: "Maintenance", kinds: [], page: true, sub: "Reports" },
-    { id: "meds-sickbay", name: "Meds & Sickbay", kinds: ["vet-visits", "vasectomies", "microchips", "medications", "food-monitoring"] },
+    { id: "meds-sickbay", name: "Meds & Sickbay", kinds: ["vet-visits", "vasectomies", "microchips", "monkey-weights", "medications", "food-monitoring"] },
     { id: "sections", name: "Sections", kinds: ["monitoring", "injuries", "deworming", "feeding"] },
 ];
 

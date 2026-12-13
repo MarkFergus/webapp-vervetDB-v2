@@ -266,7 +266,7 @@ test("a whole session: Start (the briefing), the checks and checklist, Finish, t
     expect(text).toContain("📋 *Skunkey Monitoring");
     expect(text).toContain("All seen except Daisy Mae (seen 26.10) and Malawi (seen 12.10)");
     expect(text).toContain("⚠️ Malawi not seen for 3 sessions (since 12.10)");
-    expect(text).toContain("🐒 Paradise eye almost back to normal");
+    expect(text).toContain("🐒 Paradise: eye almost back to normal");
     expect(text).toMatch(/^📋 \*Skunkey Monitoring \d\d\.\d\d\*\n_Raining_\n/);
     // (Pip: a priority check, seen: no line for them)
     expect(text).not.toContain("Pip seen");
@@ -441,7 +441,7 @@ test("the History: tap a session for its summary again", async () => {
     await open();
     const history = await screen.findByRole("list", { name: "History" });
     await user.click(within(history).getAllByRole("button")[0]);
-    await waitFor(() => expect(screen.getByLabelText("WhatsApp summary").textContent).toContain("🐒 Paradise eye looks sore"));
+    await waitFor(() => expect(screen.getByLabelText("WhatsApp summary").textContent).toContain("🐒 Paradise: eye looks sore"));
     const text = screen.getByLabelText("WhatsApp summary").textContent;
     expect(text).toContain("📋 *Skunkey Monitoring 26.10*");
     // (as it was then: Malawi last seen before that session)

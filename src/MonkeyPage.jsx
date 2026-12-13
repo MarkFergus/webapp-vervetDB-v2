@@ -43,7 +43,7 @@ import {
 import { BackLink, DetailRow, Fold, PhotoSlides, SectionNav, inPairs, jumpId } from "./EnclosuresPage";
 import { useIntegration } from "./IntegrationReports";
 import { useInjuries } from "./Injuries";
-import { addCondition, deleteCondition, saveCondition } from "./monkeyData";
+import { addCondition, addWeight, deleteCondition, saveCondition } from "./monkeyData";
 import { IntegrationRecords, RecordList, otherRows, useConditions, useRecords, useWeights } from "./MonkeyRecords";
 import useArrivalInfo from "./useArrivalInfo";
 import { ageFromBirthDate, ageInYears } from "./ages";
@@ -224,7 +224,9 @@ function MonkeyRecord({ monkey, staff, onEdit, onOpenCard, inert, back, onStatus
     // ...and who named them (staff; named-by.sql), in the Arrival section
     const namedBy = useArrivalInfo(monkey.id, isStaff, monkey, loadNamedBy);
     // Its weights (Baby Care's babies: the Records page), in Medical
-    const weights = useWeights(monkey.id, isStaff);
+    // (loaded again once one's added in Medical: weightsVersion)
+    const [weightsVersion, setWeightsVersion] = useState(0);
+    const weights = useWeights(monkey.id, isStaff, weightsVersion);
     // Its conditions (Monitoring), in Medical
     // (loaded again once one's added in Medical: conditionsVersion)
     const [conditionsVersion, setConditionsVersion] = useState(0);
@@ -244,6 +246,16 @@ function MonkeyRecord({ monkey, staff, onEdit, onOpenCard, inert, back, onStatus
                     throw error;
                 }),
             remove: (id) => deleteCondition(id).then(conditionsChanged),
+        },
+        // (a Weight: the weights table; one a day, changed in Records → Meds &
+        // Sickbay → Weights)
+        weight: {
+            add: async (values) => {
+                const that = weights.find((w) => w.date === values.date);
+                if (that) throw new Error(`They already have a weight that day (${weightText(that.value)}). To change it, use Records → Meds & Sickbay → Weights.`);
+                await addWeight(monkey.id, { date: values.date, grams: values.grams, notes: values.description ?? "" });
+                setWeightsVersion((v) => v + 1);
+            },
         },
     };
     // Monitoring (staff; monkeys in monitoring sessions): last seen (and

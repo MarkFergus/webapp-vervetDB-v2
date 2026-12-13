@@ -18,7 +18,8 @@ import "./SectionsRecordsPage.css";
 // Records → Sections → Injuries / Conditions (staff): every troop's
 // injuries or conditions (All Troops), or a troop's (its introcages too),
 // by monkey, as in the monkey's pop-up.
-//   Conditions  each one's date and description, newest first, the last 6
+//   Conditions  by monkey, the latest updated first; each one's date and
+//               description, newest first, the last 6
 //               months (Show Older for more); the monkeys here now.
 //               Looking only: they're changed on the monkey's Full Profile
 //   Current  each injury's date and description, its updates, Add Update
@@ -121,7 +122,8 @@ function useConditionList(ids) {
 
 const conditionDay = (date) => summaryDate(new Date(`${date}T00:00:00`));
 
-// Conditions: by monkey, newest first, the last 6 months (Show Older)
+// Conditions: by monkey (latest condition first), newest first, the last 6
+// months (Show Older)
 function ConditionsView({ shownMonkeys, troopName, today }) {
     const list = useConditionList(shownMonkeys.map((m) => m.id));
     const older = useOlder(today);
@@ -129,9 +131,11 @@ function ConditionsView({ shownMonkeys, troopName, today }) {
     if (list === "failed") return <p className="RecordsPage-problem">Couldn't load the conditions. Please check your connection and try again.</p>;
     const shown = list.filter((c) => older.within(c.date));
     const hidden = list.length - shown.length;
+    // (the monkey with the latest condition first; each one's newest first)
     const groups = shownMonkeys
         .map((monkey) => ({ monkey, list: shown.filter((c) => c.monkeyId === monkey.id) }))
-        .filter((g) => g.list.length);
+        .filter((g) => g.list.length)
+        .sort((a, b) => b.list[0].date.localeCompare(a.list[0].date) || a.monkey.name.localeCompare(b.monkey.name));
     if (!groups.length) {
         return (
             <>

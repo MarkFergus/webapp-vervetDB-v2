@@ -4,6 +4,7 @@ import DoseAmount from "./DoseAmount";
 import { fieldStaff } from "./outbox";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+    IconCamera,
     IconCheck,
     IconClipboardCheck,
     IconPencil,
@@ -19,8 +20,10 @@ import {
     loadDewormingCalendar,
     loadDewormingSheets,
     refreshDewormingCalendar,
+    resubmitDewormingPhotos,
     saveDewormingResults,
     saveDewormingSheet,
+    uploadSheetPhoto,
 } from "./monkeyData";
 import { expectedSession, relativeDay, scheduleBuckets, scheduleOf } from "./dewormingSchedule";
 import { timeAgo } from "./savedData";
@@ -755,6 +758,88 @@ function SheetRow({ sheet, monkeys, enclosures, canPrepare, onOpen, onDeleted })
     );
 }
 
+// A submitted sheet's Replace Photo (editors and admins): the new photo(s)
+// shown under the old, then Resubmit puts them in its place (Cancel: the old
+// one stays)
+function ReplacePhoto({ sheet, onChanged }) {
+    const [added, setAdded] = useState([]);
+    const [uploading, setUploading] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState(null);
+
+    async function upload(event) {
+        const files = [...event.target.files];
+        event.target.value = "";
+        if (!files.length) return;
+        setUploading(true);
+        setProblem(null);
+        try {
+            const paths = [];
+            for (const file of files) paths.push(await uploadSheetPhoto(file, sheet.id));
+            setAdded((list) => [...list, ...paths]);
+        } catch (error) {
+            setProblem(error.message);
+        } finally {
+            setUploading(false);
+        }
+    }
+
+    async function resubmit() {
+        setBusy(true);
+        setProblem(null);
+        try {
+            await resubmitDewormingPhotos(sheet.id, added);
+            setAdded([]);
+            await onChanged();
+        } catch (error) {
+            setProblem(error.message);
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    const off = busy || uploading;
+    const picker = (label) => (
+        <label className={`Modal-edit is-blue-outline Deworming-photoAdd${uploading ? " is-busy" : ""}${off ? " is-off" : ""}`} aria-disabled={off || undefined}>
+            <IconCamera size={16} aria-hidden="true" />
+            {uploading ? "Uploading…" : label}
+            <input type="file" accept="image/*" multiple hidden disabled={off} onChange={upload} />
+        </label>
+    );
+    return (
+        <div className="Deworming-replace">
+            {added.length > 0 && (
+                <>
+                    <h3 className="RecordsPage-subhead">{added.length === 1 ? "New Photo" : "New Photos"}</h3>
+                    <SheetPhotos paths={added} onRemove={off ? null : (p) => setAdded((list) => list.filter((x) => x !== p))} />
+                    <p className="Deworming-meta">Resubmit to replace the photo above with {added.length === 1 ? "this one" : "these"}.</p>
+                </>
+            )}
+            {problem && (
+                <p className="Integration-problem" role="alert">
+                    {problem}
+                </p>
+            )}
+            <div className="Deworming-actions">
+                {added.length > 0 ? (
+                    <>
+                        <button type="button" className="Modal-edit is-confirm" disabled={off} onClick={resubmit}>
+                            <IconSend size={16} aria-hidden="true" />
+                            {busy ? "Resubmitting…" : "Resubmit"}
+                        </button>
+                        {picker("Add Photo")}
+                        <button type="button" className="Modal-edit is-cancel" disabled={off} onClick={() => setAdded([])}>
+                            Cancel
+                        </button>
+                    </>
+                ) : (
+                    picker("Replace Photo")
+                )}
+            </div>
+        </div>
+    );
+}
+
 // One sheet: who's on it and with what; Enter Results, Add Photo and Submit
 // (staff, until it's submitted: each once the one before is done); the
 // results and photos; Review (admins, once submitted); and (admins, before
@@ -895,6 +980,8 @@ function SheetView({ sheet, monkeys, enclosures, canPrepare, canRecord, onEdit, 
                     />
                 </>
             )}
+            {/* (waiting for approval: editors and admins can swap the photo) */}
+            {sheet.status === "submitted" && canRecord && <ReplacePhoto key={sheet.id} sheet={sheet} onChanged={onChanged} />}
             {sheet.status === "approved" && (
                 <>
                     <h3 className="RecordsPage-subhead">Records</h3>

@@ -183,3 +183,26 @@ export function chipsByTroop(monkeys) {
             return { home, monkeys: list, chipped: list.filter((m) => m.chips.length).length };
         });
 }
+
+// ---- Weights (Records → Meds & Sickbay → Weights, and the Full Profile's
+// New Medical Record): typed in kg, to the gram (3 decimal places), kept in
+// grams in the weights table (as Baby Care's; one a day per monkey); shown
+// with timelineRules' weightText (g under 1 kg, else kg) ----
+
+export const MAX_WEIGHT_NOTE = 500;
+const MAX_GRAMS = 20000; // (the weights table's limit: 20 kg)
+
+// What's typed ("4.255", "4,25", " 0.85 ") → grams (4255), or null if it
+// isn't a weight
+export function gramsFromKg(text) {
+    const typed = String(text ?? "").trim().replace(",", ".");
+    if (!/^\d{1,2}(\.\d{1,3})?$|^\.\d{1,3}$/.test(typed)) return null;
+    const grams = Math.round(Number(typed) * 1000);
+    return grams >= 1 && grams <= MAX_GRAMS ? grams : null;
+}
+
+// What's wrong with what's typed, or null
+export function weightProblem(text) {
+    if (!String(text ?? "").trim()) return "Please enter the weight.";
+    return gramsFromKg(text) === null ? "Please enter the weight in kg, e.g. 4.255 (up to 20 kg, 3 decimal places)." : null;
+}
