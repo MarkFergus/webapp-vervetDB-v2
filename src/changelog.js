@@ -21,6 +21,17 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.15.0",
+        date: "2026-12-15",
+        changes: [
+            "New Additional Sign Information on introcage pages, printed on Introcage Signs",
+            "Improved Maintenance on enclosure pages: Add New Job and Log Job buttons",
+            "Fixed blank locations in the Integration lists",
+            "Fixed on-hold integrations listed as missing reports in the Weekly Report",
+            "Fixed duplicate Maintenance reports from Job Done",
+        ],
+    },
+    {
         version: "2.14.0",
         date: "2026-12-13",
         changes: [
