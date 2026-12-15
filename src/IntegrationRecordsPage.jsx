@@ -25,6 +25,7 @@ import {
     integrationChoices,
     isCurrent,
     integrationPlace,
+    integrationPlaceText,
     matchesSearch,
     ongoingRow,
     statusRecord,
@@ -181,7 +182,7 @@ function ReportsView({ monkeys }) {
                                 <div className="RecordsPage-baby">
                                     <span className="RecordsPage-name">{monkey.name}</span>
                                     <span className="RecordsPage-place">
-                                        {fullName(integrationPlace(monkey) ?? "")} · {INTEGRATION_KINDS[integration.kind]}
+                                        {integrationPlaceText(monkey)} · {INTEGRATION_KINDS[integration.kind]}
                                     </span>
                                 </div>
                                 <span className="IntegrationPage-last">
@@ -322,7 +323,7 @@ function ReportsEnter({ monkeys, canEnter = true }) {
                                         {monkey.name}
                                     </label>
                                     <span className="RecordsPage-place">
-                                        {fullName(integrationPlace(monkey) ?? "")} · {INTEGRATION_KINDS[integration.kind]}
+                                        {integrationPlaceText(monkey)} · {INTEGRATION_KINDS[integration.kind]}
                                         {!isCurrent(integration.status) && integration.endedOn && (
                                             <> · {INTEGRATION_STATUSES[integration.status]} {longDate(integration.endedOn)}</>
                                         )}
@@ -744,7 +745,7 @@ function IntegrationTable({ label, rows, onUpdate = null }) {
                         <span className="RecordsPage-name">{monkey.name}</span>
                     </span>
                     <span className="IntegrationPage-place" role="cell">
-                        {fullName(integrationPlace(monkey) ?? "") || "–"}
+                        {integrationPlaceText(monkey) || "–"}
                     </span>
                     <span className="IntegrationPage-started" role="cell">
                         {longDate(integration.startedOn)}

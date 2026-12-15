@@ -29,7 +29,7 @@ function dayText(date) {
 // The date and (beside it) Routine or Repair, then what was done; Cancel
 // and the save button. Adding, and changing an entry.
 //   initial: { doneOn, kind, details }; onSave(values) async (throws a
-//   message to show); saveLabel / busyLabel: "Add Entry" / "Adding…"
+//   message to show); saveLabel / busyLabel: "Log Job" / "Logging…"
 // (Records → Maintenance uses it too, to change a report)
 export function EntryForm({ initial, onSave, onCancel, saveLabel, busyLabel }) {
     const formRef = useRef(null);
@@ -181,13 +181,23 @@ function MaintenanceLog({ enclosure, enclosures = [], live, canAdd, me = {} }) {
         }
     }
 
+    // Log Job: beside Add New Job (gone while its form's open)
+    const logButton = !adding && (
+        <button type="button" className="Modal-edit is-action-outline MaintenanceLog-add" onClick={() => setAdding(true)}>
+            <IconPlus size={16} aria-hidden="true" />
+            Log Job
+        </button>
+    );
+    const withIssues = enclosures.length > 0;
+
     return (
         <div className="MaintenanceLog">
-            {canAdd && enclosures.length > 0 && (
+            {canAdd && withIssues && (
                 <EnclosureIssues
                     enclosure={enclosure}
                     enclosures={enclosures}
                     me={me}
+                    beside={logButton}
                     onReportAdded={(report) => report.enclosureId === enclosure.id && setEntries((list) => inOrder([report, ...(list ?? [])]))}
                 />
             )}
@@ -197,14 +207,11 @@ function MaintenanceLog({ enclosure, enclosures = [], live, canAdd, me = {} }) {
                         initial={{ doneOn: today(), kind: "", details: "" }}
                         onSave={handleAdd}
                         onCancel={() => setAdding(false)}
-                        saveLabel="Add Entry"
-                        busyLabel="Adding…"
+                        saveLabel="Log Job"
+                        busyLabel="Logging…"
                     />
                 ) : (
-                    <button type="button" className="Modal-edit is-action-outline MaintenanceLog-add" onClick={() => setAdding(true)}>
-                        <IconPlus size={16} aria-hidden="true" />
-                        Add Entry
-                    </button>
+                    !withIssues && logButton
                 ))}
 
             {problem && (

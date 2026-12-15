@@ -2,7 +2,7 @@
 // integrated (Current Integrations: supabase/integrations.sql) and their
 // Integration Reports (integration-reports.sql). The workings: the types,
 // who can be integrated, and checking a batch of reports.
-import { fullName, staying } from "./places";
+import { fullName, staying, placeLabel } from "./places";
 
 // The types of integration, in the form's order
 export const INTEGRATION_KINDS = {
@@ -76,6 +76,15 @@ export function integrationPlace(monkey) {
     const stay = staying(monkey);
     if (stay) return stay;
     return monkey.introcage && monkey.introcageType !== "area" ? monkey.introcage : null;
+}
+
+// Where it is now, in words, for the integration lists: that introcage
+// ("Holt & Barrington C1"), else where it lives ("Holt & Barrington Troop":
+// integrated), or "" if it has no home
+export function integrationPlaceText(monkey) {
+    const place = integrationPlace(monkey);
+    if (place) return fullName(place);
+    return monkey.introcage || monkey.troop ? placeLabel(monkey) : "";
 }
 
 // The monkeys a new integration can be started for: in an introcage, and

@@ -15,7 +15,8 @@ import CloseButton from "./CloseButton";
 // Editing an enclosure's or introcage's details (editors only), in the same
 // window as the monkey form: Photos, About (enclosures), Features, Size and
 // Established (enclosures, month and year); introcages and areas also Troop
-// Door, Plate Slot (yes / no) and Sleeping Perches (1–10).
+// Door, Plate Slot (yes / no) and Sleeping Perches (1–10); introcages,
+// Additional Sign Information (printed on their Introcage Sign).
 //   noSize: a care unit (not applicable) or a block (its introcages have sizes)
 //   noTroopDoor: in a block or care unit (no troop to open onto)
 //   onSaved(savedEnclosure) after a successful save
@@ -24,6 +25,9 @@ const MONTHS = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 ];
+
+// Additional Sign Information's longest (introcage-sign-info.sql's limit)
+export const MAX_SIGN_INFO = 500;
 
 // Yes / no details: true / false / null (not recorded) ⇄ the box's "yes" / "no" / ""
 const toYesNo = (value) => (value === true ? "yes" : value === false ? "no" : "");
@@ -57,6 +61,8 @@ function EnclosureForm({ enclosure, onClose, onSaved, noSize = false, noTroopDoo
     // (an introcage's, not a care unit's area's; only once the database has
     // them: see introcage-fields.sql)
     const hasIntrocageDetails = enclosure.type === "introcage" && "troopDoor" in enclosure;
+    // (once introcage-sign-info.sql has run)
+    const hasSignInfo = enclosure.type === "introcage" && "signInfo" in enclosure;
     const hasWaterBowls = enclosure.type === "troop" && Boolean(enclosure.waterBowls);
     const [year, month] = enclosure.established ? enclosure.established.split("-") : ["", ""];
     const [initial] = useState({
@@ -66,6 +72,7 @@ function EnclosureForm({ enclosure, onClose, onSaved, noSize = false, noTroopDoo
         year,
         month,
         photos: enclosure.photos ?? [],
+        ...(hasSignInfo && { signInfo: enclosure.signInfo }),
         // (a troop's water bowls, once water-bowls.sql has run)
         ...(hasWaterBowls && {
             waterSmall: enclosure.waterBowls.small ? String(enclosure.waterBowls.small) : "",
@@ -132,6 +139,7 @@ function EnclosureForm({ enclosure, onClose, onSaved, noSize = false, noTroopDoo
             changes.established = form.year ? `${form.year}-${form.month}` : null;
         }
         if (hasWaterBowls) changes.waterBowls = { small: bowlCount(form.waterSmall), large: bowlCount(form.waterLarge) };
+        if (hasSignInfo) changes.signInfo = form.signInfo.trim();
         if (hasIntrocageDetails) {
             changes.troopDoor = fromYesNo(form.troopDoor);
             changes.plateSlot = fromYesNo(form.plateSlot);
@@ -209,6 +217,19 @@ function EnclosureForm({ enclosure, onClose, onSaved, noSize = false, noTroopDoo
                             placeholder={isIntrocage ? "What it's like, anything worth knowing" : "e.g. Pool, two shelters, climbing frame"}
                         />
                     </label>
+
+                    {hasSignInfo && (
+                        <label className="MonkeyForm-field">
+                            <span>Additional Sign Information</span>
+                            <textarea
+                                rows={3}
+                                maxLength={MAX_SIGN_INFO}
+                                value={form.signInfo}
+                                onChange={set("signInfo")}
+                                placeholder="Printed on the sign after the bios, e.g. Used for foster-mum integrations"
+                            />
+                        </label>
+                    )}
 
                     <div className="MonkeyForm-row">
                         {!noSize && (

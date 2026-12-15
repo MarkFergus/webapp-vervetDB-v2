@@ -285,6 +285,9 @@ function toAppEnclosure(row, sectionNames) {
     if ((row.type === "introcage" || row.type === "area") && "troop_door" in row) {
         Object.assign(enclosure, introcageDetails(row));
     }
+    // An introcage's Additional Sign Information, once introcage-sign-info.sql
+    // has run
+    if (row.type === "introcage" && "sign_info" in row) enclosure.signInfo = row.sign_info ?? "";
     return enclosure;
 }
 
@@ -998,7 +1001,7 @@ export async function deleteMonkeyForever(id, name) {
 
 // Saves an enclosure's details. changes: any of { description, features,
 // size (square metres, or null), established ("2014-03" or null), photos,
-// troopDoor, plateSlot, sleepingPerches (introcages), bowls, waterBowls
+// troopDoor, plateSlot, sleepingPerches, signInfo (introcages), bowls, waterBowls
 // ({ small, large }: troops) }.
 // Returns the enclosure with them.
 export async function saveEnclosure(enclosure, changes) {
@@ -1010,6 +1013,7 @@ export async function saveEnclosure(enclosure, changes) {
     if ("troopDoor" in changes) row.troop_door = changes.troopDoor;
     if ("plateSlot" in changes) row.plate_slot = changes.plateSlot;
     if ("sleepingPerches" in changes) row.sleeping_perches = changes.sleepingPerches;
+    if ("signInfo" in changes) row.sign_info = changes.signInfo;
     if ("bowls" in changes) {
         row.bowls_small = changes.bowls.small;
         row.bowls_medium = changes.bowls.medium;
@@ -1041,6 +1045,7 @@ export async function saveEnclosure(enclosure, changes) {
         ...("water_bowls_small" in data && { waterBowls: waterBowls(data) }),
         photos: data.photos ?? enclosure.photos,
         ...("troop_door" in data && introcageDetails(data)),
+        ...("signInfo" in enclosure && "sign_info" in data && { signInfo: data.sign_info ?? "" }),
     };
 }
 

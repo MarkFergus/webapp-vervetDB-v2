@@ -246,6 +246,20 @@ describe("editing an enclosure", () => {
         expect(labels).toEqual(["No. of Monkeys", "Section", "Size", "Troop Door", "Plate Slot", "Sleeping Perches"]);
     });
 
+    test("Additional Sign Information: written in Edit, shown on the introcage's page (once the database has it)", async () => {
+        const withSign = BUILT_IN_DATA.enclosures.map((e) => (e.id === ROBERT_B1.id ? { ...e, signInfo: "" } : e));
+        const { user } = setup({ route: `enclosure/${ROBERT_B1.id}`, startingEnclosures: withSign });
+        await user.click(await screen.findByRole("button", { name: "Edit" }));
+        const form = within(screen.getByRole("dialog", { name: "Edit Robert B1" }));
+        await user.type(form.getByRole("textbox", { name: "Additional Sign Information" }), " Used for foster-mum integrations. ");
+        await user.click(form.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(saved.updates).toHaveLength(1));
+        expect(saved.updates[0].row).toMatchObject({ sign_info: "Used for foster-mum integrations." });
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Robert B1" })).toBeNull());
+        expect(screen.getByRole("heading", { name: "Additional Sign Information" })).toBeInTheDocument();
+        expect(screen.getByText("Used for foster-mum integrations.")).toBeInTheDocument();
+    });
+
     test("troop enclosures don't have them", async () => {
         const { user } = setup();
         await screen.findByRole("heading", { level: 1, name: "Robert" });
@@ -319,23 +333,23 @@ describe("editing an enclosure", () => {
         await screen.findByText("Section");
         expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
         await openMaintenance(user);
-        expect(await screen.findByRole("button", { name: "Add Entry" })).toBeInTheDocument();
+        expect(await screen.findByRole("button", { name: "Log Job" })).toBeInTheDocument();
     });
 
     test("maintenance accounts: no Edit, but they can log maintenance", async () => {
         const { user } = setup({ role: "maintenance", admin: false });
         await screen.findByRole("heading", { level: 1, name: "Robert" });
         await openMaintenance(user);
-        expect(await screen.findByRole("button", { name: "Add Entry" })).toBeInTheDocument();
+        expect(await screen.findByRole("button", { name: "Log Job" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     });
 
-    test("not signed in: no Edit, and no Add Entry", async () => {
+    test("not signed in: no Edit, and no Log Job", async () => {
         const { user } = setup({ signedIn: false });
         await screen.findByRole("heading", { level: 1, name: "Robert" });
         await openMaintenance(user);
         await screen.findByText("Section");
-        expect(screen.queryByRole("button", { name: "Add Entry" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Log Job" })).toBeNull();
     });
 
     test("not signed in, or before the database has enclosures: no Edit", async () => {
@@ -364,13 +378,13 @@ describe("the maintenance log", () => {
             "12 Sept 2026Cleared the drainLogged by sam",
         ]);
         // Visitors can read it, not add to it
-        expect(screen.queryByRole("button", { name: "Add Entry" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Log Job" })).toBeNull();
     });
 
     test("editors add an entry: the date (today to start with), Routine or Repair, and what was done", async () => {
         const { user } = setup();
         await openMaintenance(user);
-        await user.click(await screen.findByRole("button", { name: "Add Entry" }));
+        await user.click(await screen.findByRole("button", { name: "Log Job" }));
         const date = screen.getByLabelText("Date done");
         expect(date.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         await user.clear(date);
@@ -379,7 +393,7 @@ describe("the maintenance log", () => {
         expect([...type.options].map((o) => o.text)).toEqual(["Choose…", "Routine", "Repair"]);
         await user.selectOptions(type, "Routine");
         await user.type(screen.getByRole("textbox", { name: "What was done" }), "Replaced the shade cloth");
-        await user.click(screen.getByRole("button", { name: "Add Entry" }));
+        await user.click(screen.getByRole("button", { name: "Log Job" }));
 
         await waitFor(() => expect(saved.inserts).toHaveLength(1));
         // Who logged it isn't sent: the database fills it in
@@ -393,11 +407,11 @@ describe("the maintenance log", () => {
     test("an entry needs its Maintenance Type, and saying what was done", async () => {
         const { user } = setup();
         await openMaintenance(user);
-        await user.click(await screen.findByRole("button", { name: "Add Entry" }));
-        await user.click(screen.getByRole("button", { name: "Add Entry" }));
+        await user.click(await screen.findByRole("button", { name: "Log Job" }));
+        await user.click(screen.getByRole("button", { name: "Log Job" }));
         expect(screen.getByRole("alert")).toHaveTextContent("Please choose the Maintenance Type.");
         await user.selectOptions(screen.getByRole("combobox", { name: "Maintenance Type" }), "Repair");
-        await user.click(screen.getByRole("button", { name: "Add Entry" }));
+        await user.click(screen.getByRole("button", { name: "Log Job" }));
         expect(screen.getByRole("alert")).toHaveTextContent("Please say what was done.");
         expect(saved.inserts).toHaveLength(0);
     });

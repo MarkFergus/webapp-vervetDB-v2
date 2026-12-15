@@ -1,9 +1,11 @@
 import enclosuresArr, { SECTION_NAMES } from "./enclosuresArr";
 import monkeysArr from "./testMonkeys";
 import {
+    EMPTY_TEXT,
     FULL_SCALE,
     FULL_SIGN,
     HALF_SIGN,
+    emptyText,
     lineCount,
     matchChoices,
     signChoices,
@@ -79,6 +81,20 @@ describe("a sign", () => {
         const koko = { ...byName("Koko C"), features: "Usually opened for Koko D group." };
         expect(signFor(koko, [], enclosuresArr, TODAY)).toMatchObject({ monkeys: [], info: "Usually opened for Koko D group." });
         expect(signFor({ ...koko, features: "" }, [], enclosuresArr, TODAY).info).toBe("");
+    });
+
+    test("Additional Sign Information: after the bios, counted in what fits; on an empty cage too", () => {
+        const cage = { ...byName("H&B C1"), signInfo: " Used for foster-mum integrations. " };
+        const monkeys = [living("Aroha", "H&B C1", { bio: "Blind in one eye." })];
+        const sign = signFor(cage, monkeys, enclosuresArr, TODAY);
+        expect(sign.extra).toBe("Used for foster-mum integrations.");
+        expect(signHeight(sign, 1, HALF_SIGN)).toBeGreaterThan(signHeight({ ...sign, extra: "" }, 1, HALF_SIGN));
+        expect(signFor(byName("H&B C1"), monkeys, enclosuresArr, TODAY).extra).toBe("");
+        // (empty: its features, then this; with no features, just this)
+        const empty = signFor({ ...cage, features: "Usually closed." }, [], enclosuresArr, TODAY);
+        expect(emptyText(empty)).toBe("Usually closed.");
+        expect(emptyText({ ...empty, info: "" })).toBe("");
+        expect(emptyText({ ...empty, info: "", extra: "" })).toBe(EMPTY_TEXT);
     });
 
     test("more than three monkeys: a whole page", () => {

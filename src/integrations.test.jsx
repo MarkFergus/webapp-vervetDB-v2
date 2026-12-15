@@ -11,7 +11,7 @@ import {
     startIntegration,
     updateIntegrationStatus,
 } from "./monkeyData";
-import { checkReports, integrationChoices, integrationPlace, isStatusReport, ongoingRow, reportFrom, statusReport } from "./integrations";
+import { checkReports, integrationChoices, integrationPlace, integrationPlaceText, isStatusReport, ongoingRow, reportFrom, statusReport } from "./integrations";
 import { addDays, mondayOf } from "./babyRecords";
 
 vi.mock("./monkeyData", async (importOriginal) => ({
@@ -60,6 +60,10 @@ describe("the workings", () => {
         expect(integrationPlace(VISITOR)).toBe("Gismo C");
         expect(integrationPlace(TROOPER)).toBeNull();
         expect(integrationPlace(ORPHAN)).toBeNull();
+        // (the lists' words: integrated, so with their troop now)
+        expect(integrationPlaceText(POPPY)).toBe("Goliath A");
+        expect(integrationPlaceText({ troop: "H&B", introcage: null })).toBe("Holt & Barrington Troop");
+        expect(integrationPlaceText({ troop: null, introcage: null })).toBe("");
         expect(integrationChoices(MONKEYS, [active(1, 2, "2026-10-01")]).map((m) => m.name)).toEqual(["Poppy", "Vera"]);
     });
 

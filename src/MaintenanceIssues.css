@@ -233,6 +233,13 @@
     margin-bottom: 12px;
 }
 
+/* Add New Job and Log Job, side by side */
+.Issues-enclosureButtons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 .Issues-enclosure h4 {
     margin: 0;
     font-size: 15px;

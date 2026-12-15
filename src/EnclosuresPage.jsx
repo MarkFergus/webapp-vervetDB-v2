@@ -633,6 +633,9 @@ function EnclosureRecord({ enclosure, enclosures, monkeys, onOpenMonkey, editing
     const description = (isIntrocage ? enclosure.features : enclosure.description) || "";
     const features = isIntrocage ? "" : enclosure.features || "";
     const showDescription = Boolean(description) || editing.canEditDetails;
+    // (an introcage's, printed on its Introcage Sign after the bios)
+    const signInfo = enclosure.signInfo || "";
+    const showSignInfo = enclosure.signInfo !== undefined && (Boolean(signInfo) || editing.canEditDetails);
     const showFeatures = !isIntrocage && (Boolean(features) || editing.canEditDetails);
     // In the page's order
     // (About: the top of the page)
@@ -791,6 +794,14 @@ function EnclosureRecord({ enclosure, enclosures, monkeys, onOpenMonkey, editing
                             <h3 className="Enclosures-subhead">Features</h3>
                             <p className={features ? "Enclosures-features" : "Enclosures-none"}>
                                 {features || "No features listed yet."}
+                            </p>
+                        </div>
+                    )}
+                    {showSignInfo && (
+                        <div className="Enclosures-about">
+                            <h3 className="Enclosures-subhead">Additional Sign Information</h3>
+                            <p className={signInfo ? "Enclosures-features" : "Enclosures-none"}>
+                                {signInfo || "Nothing extra on the sign yet."}
                             </p>
                         </div>
                     )}

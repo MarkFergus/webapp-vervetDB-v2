@@ -766,8 +766,9 @@ export function IssuesTab({ enclosures, me = {}, onReportAdded = () => {} }) {
 }
 
 // An enclosure's page: its open issues (and its introcages'), above its log.
-//   onReportAdded(report): fixing one added to the log
-export function EnclosureIssues({ enclosure, enclosures, me = {}, onReportAdded = () => {} }) {
+//   onReportAdded(report): fixing one added to the log; beside: the log's own
+//   button (Log Job), on the same row as Add New Job
+export function EnclosureIssues({ enclosure, enclosures, me = {}, onReportAdded = () => {}, beside = null }) {
     const [issues, setIssues] = useState([]);
     const [open, setOpen] = useState(null);
     useEffect(() => {
@@ -801,10 +802,13 @@ export function EnclosureIssues({ enclosure, enclosures, me = {}, onReportAdded 
                     </ol>
                 </>
             )}
-            <button type="button" className="Modal-edit is-action-outline" onClick={() => setOpen({ report: true })}>
-                <IconPlus size={16} aria-hidden="true" />
-                Add Job
-            </button>
+            <div className="Issues-enclosureButtons">
+                <button type="button" className="Modal-edit is-action-outline" onClick={() => setOpen({ report: true })}>
+                    <IconPlus size={16} aria-hidden="true" />
+                    Add New Job
+                </button>
+                {beside}
+            </div>
             {open?.report && (
                 <IssueReportDialog
                     enclosures={enclosures}

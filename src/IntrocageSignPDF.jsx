@@ -1,7 +1,7 @@
 import { Document, Page, View, Text, Path, Svg, StyleSheet } from "@react-pdf/renderer";
 import qrcode from "qrcode-generator";
 import { REPORT_FONT } from "./pdfFonts";
-import { EMPTY_TEXT, FULL_SIGN, HALF_SIGN, LINE, TEXT, gaps } from "./introcageSigns";
+import { FULL_SIGN, HALF_SIGN, LINE, TEXT, emptyText, gaps } from "./introcageSigns";
 
 // Introcage Signs: two 12 × 16 cm signs side by side on a landscape A4
 // page, each in a thin border to cut along; a full sign (more than three
@@ -51,6 +51,13 @@ const styles = StyleSheet.create({
         fontStyle: "italic",
         lineHeight: LINE,
     },
+    // Additional Sign Information, under a thin line
+    extra: {
+        lineHeight: LINE,
+    },
+    extraRule: {
+        borderTop: "0.75pt solid #999",
+    },
     // The bottom: the caption and when it was made (so an old sign can be
     // spotted) on the left, the QR code on the right
     footer: {
@@ -94,6 +101,7 @@ function QrCode({ text, size }) {
 function Sign({ sign, box, date }) {
     const size = (key) => TEXT[key] * sign.scale;
     const gap = gaps(sign.scale);
+    const empty = emptyText(sign);
     return (
         <View style={[styles.sign, { width: box.width, height: box.height, padding: box.padding }]}>
             <Text style={[styles.title, { fontSize: size("title") }]}>{sign.title}</Text>
@@ -107,7 +115,12 @@ function Sign({ sign, box, date }) {
                     {m.bio && <Text style={[styles.bio, { fontSize: size("bio"), marginTop: gap.bio }]}>{m.bio}</Text>}
                 </View>
             ))}
-            {!sign.monkeys.length && <Text style={[styles.info, { fontSize: size("bio") }]}>{sign.info || EMPTY_TEXT}</Text>}
+            {empty && <Text style={[styles.info, { fontSize: size("bio") }]}>{empty}</Text>}
+            {sign.extra && (
+                <View style={sign.monkeys.length || empty ? [styles.extraRule, { marginTop: gap.extra, paddingTop: gap.extra }] : {}}>
+                    <Text style={[styles.extra, { fontSize: size("bio") }]}>{sign.extra}</Text>
+                </View>
+            )}
             <View style={[styles.footer, { paddingTop: gap.updated }]}>
                 <View style={styles.footerText}>
                     <Text style={{ fontSize: size("caption") }}>Scan for this introcage's page</Text>

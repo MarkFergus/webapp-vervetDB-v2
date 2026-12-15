@@ -7,7 +7,9 @@
 // bio. The enclosure's name goes before the
 // section ("Koko – Middle Section"), so a cage with its own name
 // (Groomingdales) still says where it is. An empty introcage: its features
-// instead (e.g. "Usually opened for Koko D group"), as on its page.
+// instead (e.g. "Usually opened for Koko D group"), as on its page. Then,
+// under a thin line, its Additional Sign Information from its page (e.g.
+// "Used for foster-mum integrations").
 // At the bottom right, a QR code: a phone camera opens the introcage's page
 // on vervetDB (by its id, so renaming it never breaks a printed sign).
 import { ageOf } from "./ages";
@@ -85,8 +87,8 @@ function details(monkey, today) {
 
 // One introcage's sign (enclosures: to find the one it's in): { id, title,
 // section ("Koko – Middle Section"), monkeys: [{ name, details,
-// bio }], info (an empty introcage's features, or ""), full (a whole
-// page), scale (its text size, 1 = as in TEXT) }
+// bio }], info (an empty introcage's features, or ""), extra (its
+// Additional Sign Information, or ""), full (a whole page), scale (its text size, 1 = as in TEXT) }
 export function signFor(introcage, monkeys, enclosures = [], today = new Date()) {
     const parent = enclosures.find((e) => e.id === introcage.parentId);
     const living = [...residents(introcage, monkeys)].sort((a, b) => {
@@ -101,6 +103,7 @@ export function signFor(introcage, monkeys, enclosures = [], today = new Date())
             .join(" – "),
         monkeys: living.map((m) => ({ name: m.name, details: details(m, today), bio: (m.bio ?? "").trim() })),
         info: living.length ? "" : [introcage.features, introcage.description].filter(Boolean).join("\n\n").trim(),
+        extra: (introcage.signInfo ?? "").trim(),
         link: signLink(introcage),
     };
     const half = living.length <= HALF_SIGN_MOST && fit(sign, HALF_SIGN, 1);
@@ -151,17 +154,24 @@ export function signHeight(sign, scale, box) {
         if (m.details) height += lines(m.details, "details");
         if (m.bio) height += gaps(scale).bio + lines(m.bio, "bio");
     });
-    if (!sign.monkeys.length) height += lines(sign.info || EMPTY_TEXT, "bio");
+    const empty = emptyText(sign);
+    if (empty) height += lines(empty, "bio");
+    if (sign.extra) height += (sign.monkeys.length || empty ? gaps(scale).extra * 2 : 0) + lines(sign.extra, "bio");
     // (the footer: the QR code, with the caption and date beside it)
     return height + gaps(scale).updated + box.qr;
 }
 
 // The space under the section (with its line), between monkeys, above a
-// bio, and above the footer (the QR code and "Updated …")
-export const gaps = (scale) => ({ rule: 18 * scale, monkey: 14 * scale, bio: 3 * scale, updated: 8 * scale });
+// bio, each side of the line above the additional information, and above
+// the footer (the QR code and "Updated …")
+export const gaps = (scale) => ({ rule: 18 * scale, monkey: 14 * scale, bio: 3 * scale, extra: 9 * scale, updated: 8 * scale });
 
 // An empty introcage with nothing written about it
 export const EMPTY_TEXT = "No monkeys in this introcage right now.";
+
+// What an empty introcage's sign says where the monkeys would be ("" when
+// there are monkeys, or its additional information says it all)
+export const emptyText = (sign) => (sign.monkeys.length ? "" : sign.info || (sign.extra ? "" : EMPTY_TEXT));
 
 // The pages, in the list's order: [{ full: true, signs: [sign] }, or
 // { full: false, signs: [sign, sign?] }] (half signs two to a page, a whole

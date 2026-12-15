@@ -6,7 +6,8 @@ import { sheetTitle } from "./dewormingRules";
 // title (in Caladea, as the paper ones; the rest in Open Sans), the
 // line under it (the sheet's instructions), Staff Member(s) and Date
 // Started to write in, then a row per monkey: Day 1–3 boxes and its dose
-// and dewormer. A 1-day dewormer (Milbeworm): N/A in Day 2 and Day 3.
+// and dewormer. Every day's box is empty, a 1-day dewormer's
+// (Milbeworm) too.
 // Blank rows after the troop's monkeys, for anyone added on the day (not
 // on a 6-Month or a section's introcages: everyone's on those already), then
 // those in introcages under their own heading (the monkeys staff added, if
@@ -131,8 +132,8 @@ function MonkeyRow({ line: l, size }) {
                 // (living in an introcage: which, short: "Bruno (Gol A)")
                 l.introcage && l.introcageShort ? `${l.name} (${l.introcageShort})` : l.name,
                 "",
-                l.days === 1 ? "N/A" : "",
-                l.days === 1 ? "N/A" : "",
+                "",
+                "",
                 `${l.dose} ${l.medication}${
                     l.kind === "accidental"
                         ? ` (accidental, Day ${l.fromDay})`
