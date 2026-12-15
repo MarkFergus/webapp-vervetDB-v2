@@ -159,3 +159,43 @@ test("a database refusal of a photo goes to Needs Attention rather than holding 
     expect(outboxProblems().map((e) => e.kind)).toEqual(["issue-photo"]);
     expect(steps.map((s) => s.table)).toEqual(["maintenance_issues"]);
 });
+
+describe("Job Done that fails part-way, then tried again: one report, not two", () => {
+    const issue = { id: 5, enclosureId: 7, details: "Old planks" };
+    const done = { doneOn: "2026-12-10", kind: "routine", details: "Cleared" };
+    const reports = () => steps.filter((s) => s.step === "insert" && s.table === "maintenance");
+
+    test("an After photo is refused: no report saved until it's through", async () => {
+        online = true;
+        let refuse = true;
+        vi.spyOn(supabase.storage, "from").mockImplementation(() => ({
+            upload: async () => ({ error: refuse ? { statusCode: "413", message: "Too large" } : null }),
+        }));
+        await expect(fixIssue(issue, done, [new Blob(["photo"])])).rejects.toThrow("Too large");
+        expect(reports()).toHaveLength(0);
+        refuse = false;
+        await fixIssue(issue, done, [new Blob(["photo"])]);
+        expect(reports()).toHaveLength(1);
+    });
+
+    test("closing the job is refused: the report already saved is used again", async () => {
+        online = true;
+        let refuse = true;
+        const from = supabase.from.getMockImplementation();
+        vi.spyOn(supabase, "from").mockImplementation((table) => ({
+            ...from(table),
+            update: (row) => {
+                steps.push({ step: "update", table, row });
+                const answerNow = table === "maintenance" ? { data: { ...row, id: 100 }, error: null } : { error: refuse ? { code: "42501", message: "no" } : null };
+                const chain = { eq: () => chain, select: () => chain, single: async () => answerNow, then: (resolve) => resolve(answerNow) };
+                return chain;
+            },
+        }));
+        await expect(fixIssue(issue, done)).rejects.toThrow();
+        refuse = false;
+        await fixIssue(issue, { ...done, details: "Cleared away" });
+        expect(reports()).toHaveLength(1);
+        expect(steps.filter((s) => s.step === "update").at(-1)).toMatchObject({ table: "maintenance_issues", row: { status: "fixed", report_id: 100 } });
+        expect(steps.find((s) => s.step === "update" && s.table === "maintenance").row.details).toBe("Cleared away");
+    });
+});

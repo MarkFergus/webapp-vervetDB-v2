@@ -1371,9 +1371,14 @@ registerSender(
 // Fixed: adds its Maintenance report ({ doneOn, kind, details }), and the issue
 // closes. Works with no signal. → { issue, report }
 //   photos: After photos (files), up to 4, kept on the job
+// (the photos go first: one that's refused leaves no report behind, or trying
+// again would save a second one)
+const reportsSaved = new Map(); // issue id → its report, if closing it then failed
 export async function fixIssue(issue, values, photos = []) {
-    const report = await addMaintenance(issue.enclosureId, values);
     const donePaths = await sendIssuePhotos(photos);
+    const before = reportsSaved.get(issue.id);
+    const report = before ? await saveMaintenance(before.id, values) : await addMaintenance(issue.enclosureId, values);
+    reportsSaved.set(issue.id, report);
     const optimistic = {
         status: "fixed",
         reportId: report.id,
@@ -1382,6 +1387,7 @@ export async function fixIssue(issue, values, photos = []) {
         donePhotoPaths: donePaths,
     };
     await submit("issue-fix", { id: issue.id, reportId: report.id, donePaths }, optimistic, { needs: [issue.id, report.id] });
+    reportsSaved.delete(issue.id);
     return { issue: { ...issue, ...optimistic }, report: { ...report, enclosureId: issue.enclosureId } };
 }
 
