@@ -7,7 +7,7 @@ import ShowPage from "./ShowPage";
 import monkeysArr from "./testMonkeys";
 import enclosuresArr, { SECTION_NAMES } from "./enclosuresArr";
 import {
-    averageAge, bySection, enclosureHash, establishedText, hasTroop, introcageCode, introcagesOf, isEnclosure, ordinal,
+    averageAge, bySection, enclosureHash, establishedText, hasTroop, introcageCode, introcagesOf, isEnclosure, isInside, ordinal,
     placeHash, placeChoices, rankOf, sizeRank, sizeText, soleArea, stepsFrom, troopRank,
 } from "./enclosures";
 import { fullName, homeName, placeLabel, placeName } from "./places";
@@ -404,6 +404,25 @@ describe("the sanctuary map", () => {
         for (const e of enclosuresArr.filter((x) => troopIds.has(x.parentId))) {
             expect(svg, e.name).toContain(`inkscape:label="${e.name}"`);
         }
+    });
+
+    test("in the map file each introcage is a shape that's shown (not only an old, hidden gate box); each airlock is an introcage's", async () => {
+        const fs = await import("node:fs");
+        const doc = new DOMParser().parseFromString(fs.readFileSync("public/VMF_Sanctuary_Map.svg", "utf8"), "image/svg+xml");
+        const label = (el) => el.getAttribute("inkscape:label");
+        const hidden = (el) => Boolean(el.closest('[style*="display:none"]'));
+        const shown = new Set(
+            [...doc.querySelectorAll("*")].filter((el) => !el.closest("text") && !hidden(el)).map(label).filter(Boolean)
+        );
+        const troopIds = new Set(
+            enclosuresArr.filter((x) => hasTroop(x) || x.type === "block" || x.name === "Baby Care").map((x) => x.id)
+        );
+        for (const e of enclosuresArr.filter((x) => troopIds.has(x.parentId))) expect(shown.has(e.name), e.name).toBe(true);
+        // (introcages and areas: e.g. Disneyland's)
+        const introcages = new Set(enclosuresArr.filter((x) => isInside(x)).map((x) => x.name));
+        const airlocks = [...shown].filter((name) => name.endsWith(" airlock"));
+        expect(airlocks.length).toBeGreaterThan(50);
+        for (const name of airlocks) expect(introcages.has(name.slice(0, -" airlock".length)), name).toBe(true);
     });
 
     test("a record shows the map card", () => {

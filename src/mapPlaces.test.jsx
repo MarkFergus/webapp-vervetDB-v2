@@ -69,10 +69,14 @@ describe("a place's card", () => {
 });
 
 describe("tapping the map", () => {
-    // A stand-in map: Goliath's enclosure and one gate box, and a tree
+    // A stand-in map: Goliath's enclosure and one introcage box with its
+    // airlock, an old gate box in a hidden layer, and a tree
     const MAP_FILE = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="0 0 595.3 841.9">
+        <g inkscape:label="Enclosure gates" style="display:none"><rect id="old-gate" inkscape:label="Goliath A" width="5" height="5" /></g>
         <polygon inkscape:label="Goliath troop" points="0,0 50,0 50,50" />
         <rect inkscape:label="Goliath A" width="5" height="5" />
+        <rect inkscape:label="Goliath A airlock" width="2" height="2" />
+        <rect inkscape:label="Goliath troop airlock" width="2" height="2" />
         <rect inkscape:label="Tree" width="5" height="5" />
         <text inkscape:label="Goliath A">A</text>
         <g inkscape:label="Goliath troop"><text>Goliath</text></g>
@@ -83,7 +87,8 @@ describe("tapping the map", () => {
         delete document.elementFromPoint;
     });
 
-    const shape = (label) => [...document.querySelectorAll(".WholeMap-view svg *")].find((el) => inkscapeLabel(el) === label);
+    const shape = (label) =>
+        [...document.querySelectorAll(".WholeMap-view svg *")].find((el) => inkscapeLabel(el) === label && el.id !== "old-gate");
     // A tap at a shape (jsdom has no layout: the shape is said to be under it)
     async function tap(user, label) {
         document.elementFromPoint = () => (label ? shape(label) : document.querySelector(".WholeMap-view svg"));
@@ -105,6 +110,12 @@ describe("tapping the map", () => {
         expect(shape("Goliath troop")).toHaveAttribute("data-place", String(byName("Goliath", "troop").id));
         expect(shape("Goliath A")).toHaveAttribute("data-place", String(byName("Goliath A").id));
         expect(shape("Tree")).not.toHaveAttribute("data-place");
+        // (an airlock: part of its introcage; only introcages have them)
+        expect(shape("Goliath A airlock")).toHaveAttribute("data-place", String(byName("Goliath A").id));
+        expect(shape("Goliath A airlock")).toHaveAttribute("data-airlock");
+        expect(shape("Goliath troop airlock")).not.toHaveAttribute("data-place");
+        // (nor the old gate boxes, in a hidden layer)
+        expect(document.getElementById("old-gate")).not.toHaveAttribute("data-place");
         // (not the name written on the map, though it's labelled the same)
         // (nor a group of text named like the place)
         for (const text of document.querySelectorAll(".WholeMap-view text")) {
@@ -131,6 +142,14 @@ describe("tapping the map", () => {
     // (it slides back out to the left first; a slow machine running every
     // test at once can take a while)
     const cardGone = () => waitFor(() => expect(screen.queryByRole("region")).toBeNull(), { timeout: 5000 });
+
+    test("tapping an airlock: its introcage's card, only the introcage picked out", async () => {
+        const { user } = await setup();
+        await tap(user, "Goliath A airlock");
+        expect(screen.getByRole("region", { name: "Goliath A" })).toBeInTheDocument();
+        expect(shape("Goliath A")).toHaveClass("is-picked");
+        expect(shape("Goliath A airlock")).not.toHaveClass("is-picked");
+    });
 
     test("a closing card slides out first, still picked out until it's gone", async () => {
         const { user } = await setup();

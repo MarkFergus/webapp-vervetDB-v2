@@ -14,15 +14,25 @@ import useMapCamera, { cameraOn } from "./useMapCamera";
 // enclosure's page: in greyscale, zoomed in around the enclosure, with its
 // outline picked out in its section's neon colour.
 // Each troop enclosure is a shape in the map named "<troop> troop" (its
-// Inkscape label). Each introcage is a small gate box beside its enclosure
-// (sometimes two), in the "Enclosure gates" layer, labelled with the
-// introcage's full name (e.g. "H&B C1").
+// Inkscape label). Each introcage is a box beside its enclosure (sometimes
+// two or three), in the "Intro cages (3D model)" layer (older maps: the
+// "Enclosure gates" layer), labelled with the introcage's full name (e.g.
+// "H&B C1"); its airlock beside it is "<introcage> airlock".
 
 export const MAP_URL = "/VMF_Sanctuary_Map.svg";
 // The map's own size (its viewBox): A4 portrait
 export const MAP_WIDTH = 595.3;
 export const MAP_HEIGHT = 841.9;
 const LABEL = "http://www.inkscape.org/namespaces/inkscape";
+// The layers with the introcages' boxes, the first one shown in the map
+// (the old gate boxes are kept in the map file, hidden)
+export const GATE_LAYERS = ["Intro cages (3D model)", "Enclosure gates"];
+export const AIRLOCK = " airlock";
+// Map label → the label of the place it's part of (tapped, it's that place;
+// picked out with it): the Surgery is part of the Sickbay care unit;
+// Groomingdales' small cage is its second area
+export const PART_OF = { Surgery: "Sickbay building", "Groomingdales small cage": "Groomingdales" };
+const isHidden = (el) => /display\s*:\s*none/.test(el.getAttribute("style") ?? "");
 
 // Enclosure name → its shape's label in the map, where they differ (the
 // block and the care units aren't "… troop"; Sickbay (the care unit) is the
@@ -90,9 +100,10 @@ export function loadMap() {
 // elsewhere) }, or null if the map hasn't got it.
 //   key: "label:Robert troop" (the first shape with that Inkscape label),
 //   or "labels:Dreamland|Neverland" (the first shape, not a name, with each),
-//   or "gate:H&B C1" (every box with that label in the "Enclosure gates"
-//   layer: some introcages have two; or, if none, the shape with that label
-//   elsewhere, e.g. Koko D, an annex drawn with the enclosures)
+//   or "gates:" (the introcages' layer shown in the map),
+//   or "gate:H&B C1" (every box with that label in that layer: some
+//   introcages have two or three; not their airlocks; or, if none, the shape
+//   with that label elsewhere, e.g. Dreamland, drawn with the enclosures)
 function findPart(doc, key) {
     if (outlines.has(key)) return outlines.get(key);
     const split = key.indexOf(":");
@@ -106,18 +117,32 @@ function findPart(doc, key) {
             const shape = (label) => all.find((el) => labelled(el, label) && !el.closest("text"));
             return value.split("|").map(shape).filter(Boolean);
         }
+        // (the introcages' layer: the first one in the map that's shown)
+        const gateLayer = GATE_LAYERS.map((name) => all.find((el) => labelled(el, name))).find(
+            (layer) => layer && !isHidden(layer)
+        );
+        if (kind === "gates") return gateLayer ? [gateLayer] : [];
         if (kind !== "gate") {
             const first = all.find((el) => labelled(el, value));
             return first ? [first] : [];
         }
-        const layer = all.find((el) => labelled(el, "Enclosure gates"));
-        const boxes = layer ? [...layer.children].filter((el) => labelled(el, value)) : [];
+        // (and the shapes that are part of it, e.g. a second area)
+        const parts = Object.keys(PART_OF).filter((label) => PART_OF[label] === value);
+        const boxes = gateLayer
+            ? [...gateLayer.children].filter((el) => labelled(el, value) || parts.some((label) => labelled(el, label)))
+            : [];
         inGates = boxes.length > 0;
         if (boxes.length) return boxes;
-        // Not a gate box: a shape of its own elsewhere (e.g. Koko D, an annex)
-        const shape = all.find((el) => labelled(el, value));
+        // Not a box there: a shape of its own elsewhere (e.g. Dreamland; not
+        // one in a hidden layer)
+        const shape = all.find((el) => labelled(el, value) && !el.closest("text") && !hiddenIn(el));
         return shape ? [shape] : [];
     }
+    // (inside a hidden layer)
+    const hiddenIn = (el) => {
+        for (let p = el.parentElement; p; p = p.parentElement) if (isHidden(p)) return true;
+        return false;
+    };
     let found = null;
     let inGates = false;
     const shapes = pick(doc);
@@ -257,7 +282,7 @@ function useMapParts(enclosure, introcage, introcages) {
                         map: wholeMap(doc),
                         outline,
                         // drawn again on top, so they show over the colour
-                        gates: findPart(doc, "label:Enclosure gates"),
+                        gates: findPart(doc, "gates:"),
                         labels: findPart(doc, "label:Labels"),
                         // the icons, on top too (in the pop-up, when shown)
                         icons: findPart(doc, "label:Icons"),

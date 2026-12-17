@@ -1,6 +1,6 @@
 // The Interactive Map's places: which enclosure, introcage or area a shape on
 // the map is, and what its card shows when it's tapped (WholeMap.jsx).
-import { mapLabel } from "./SanctuaryMap";
+import { PART_OF, mapLabel } from "./SanctuaryMap";
 import { fullName } from "./places";
 import { isPlaceholderPhoto } from "./photoPaths";
 import {
@@ -27,8 +27,13 @@ export function placesByLabel(enclosures) {
     for (const place of enclosures) {
         if (!isInside(place)) byLabel.set(isBuilding(place) ? place.name : mapLabel(place.name), place);
     }
+    // Shapes that are part of another place (unless it's a place of its own)
+    for (const [label, partOf] of Object.entries(PART_OF)) {
+        if (!byLabel.has(label) && byLabel.has(partOf)) byLabel.set(label, byLabel.get(partOf));
+    }
     return byLabel;
 }
+
 
 // The monkeys living in a place: an introcage's or area's residents; a troop
 // enclosure's troop; a block's or care unit's, those in its introcages / areas

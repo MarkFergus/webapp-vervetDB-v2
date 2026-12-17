@@ -14,7 +14,7 @@ import CloseButton from "./CloseButton";
 import PlaceName from "./PlaceName";
 import MapZoom from "./MapZoom";
 import useMapCamera, { MAX_ZOOM, wholeOf } from "./useMapCamera";
-import { MAP_HEIGHT, MAP_WIDTH, loadMap, wholeMap } from "./SanctuaryMap";
+import { AIRLOCK, MAP_HEIGHT, MAP_WIDTH, loadMap, wholeMap } from "./SanctuaryMap";
 import { placeCard, placesByLabel } from "./mapPlaces";
 import { UNITS_PER_METRE, mapPointOf, onMap } from "./mapGeo";
 import { enclosureHash, isInside } from "./enclosures";
@@ -246,14 +246,20 @@ function WholeMap({ onClose, enclosures = [], monkeys = [], canIssues = false })
     // id) so they can be tapped; everything else lets taps through to them.
     // Not their names written on the map (text, or a group of text, often
     // labelled the same, e.g. "Camelot troop"): a tap on a name goes through
-    // to the shape under it.
+    // to the shape under it. An introcage's airlock ("<introcage> airlock")
+    // is part of it: tapped, it's the introcage (data-airlock: not picked
+    // out). Not shapes in a hidden layer (the old gate boxes).
     useLayoutEffect(() => {
         const svg = svgRef.current;
         if (!svg) return;
         for (const el of svg.querySelectorAll("*")) {
-            if (el.closest("text") || el.querySelector("text")) continue;
-            const place = labels.get(inkscapeLabel(el));
-            if (place) el.setAttribute("data-place", place.id);
+            if (el.closest("text") || el.querySelector("text") || el.closest('[style*="display:none"]')) continue;
+            const label = inkscapeLabel(el) ?? "";
+            const airlock = label.endsWith(AIRLOCK) && labels.get(label.slice(0, -AIRLOCK.length));
+            const place = labels.get(label) ?? (airlock && isInside(airlock) ? airlock : null);
+            if (!place) continue;
+            el.setAttribute("data-place", place.id);
+            if (place === airlock) el.setAttribute("data-airlock", "");
         }
     }, [markup, labels]);
 
@@ -265,7 +271,7 @@ function WholeMap({ onClose, enclosures = [], monkeys = [], canIssues = false })
     useEffect(() => {
         const svg = svgRef.current;
         if (!svg || !picked) return;
-        const shapes = [...svg.querySelectorAll("[data-place]")].filter(
+        const shapes = [...svg.querySelectorAll("[data-place]:not([data-airlock])")].filter(
             (el) => el.getAttribute("data-place") === String(picked.id)
         );
         if (!shapes.length) return;

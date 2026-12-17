@@ -21,8 +21,11 @@ test("the 20 buildings, Dave's House and Surgery left out", () => {
     expect(NAMES).not.toContain("Surgery");
 });
 
+// (Mainfeed: its old square is gone from the map, a hidden area may come later)
+const NO_SHAPE_YET = ["Mainfeed"];
+
 test("each building has a shape on the map with its name, to tap", () => {
-    for (const name of NAMES) expect(SHAPE_LABELS.has(name), name).toBe(true);
+    for (const name of NAMES.filter((n) => !NO_SHAPE_YET.includes(n))) expect(SHAPE_LABELS.has(name), name).toBe(true);
     const labels = placesByLabel([...enclosuresArr, ...buildings]);
     for (const b of buildings) expect(labels.get(b.name)).toBe(b);
 });
@@ -36,7 +39,17 @@ test("Surgery is part of the Sickbay care unit on the map", () => {
     const labels = placesByLabel(enclosuresArr);
     const sickbay = enclosuresArr.find((e) => e.name === "Sickbay" && e.type === "care_unit");
     expect(labels.get("Sickbay building")).toBe(sickbay);
-    expect(MAP).toMatch(/id="g9312-9"[^>]*inkscape:label="Sickbay building"/);
+    // (the Surgery's shape, labelled Surgery: tapped, it's Sickbay)
+    expect(MAP).toMatch(/id="g9312-9"[^>]*inkscape:label="Surgery"/);
+    expect(labels.get("Surgery")).toBe(sickbay);
+    // (unless the Surgery is ever a place of its own)
+    const surgery = { id: 9999, name: "Surgery", type: "building", parentId: null, section: null, photos: [] };
+    expect(placesByLabel([...enclosuresArr, surgery]).get("Surgery")).toBe(surgery);
+});
+
+test("Groomingdales' small cage is part of Groomingdales on the map", () => {
+    expect(MAP).toMatch(/inkscape:label="Groomingdales small cage"/);
+    expect(placesByLabel(enclosuresArr).get("Groomingdales small cage")).toBe(enclosuresArr.find((e) => e.name === "Groomingdales"));
 });
 
 test("a building's card: no monkeys and no page", () => {
