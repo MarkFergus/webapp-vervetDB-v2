@@ -21,6 +21,18 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.16.0",
+        date: "2026-12-17",
+        changes: [
+            "New Lesser Bushbaby and Greater Bushbaby species",
+            "New Waiting label on maintenance jobs open 14 days or more",
+            "Added \"Also add a Vasectomy record\" to New Vet Visit",
+            "Improved the Interactive Map: jobs hidden until shown, with a count",
+            "Improved deworming F/U lists: same monkeys as their 3-Month",
+            "Fixed Refresh Now on the Deworming Schedule",
+        ],
+    },
+    {
         version: "2.15.0",
         date: "2026-12-15",
         changes: [
