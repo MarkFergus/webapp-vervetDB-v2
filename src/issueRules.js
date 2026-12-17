@@ -67,6 +67,14 @@ export function daysAgo(when, now = new Date()) {
     return days === 1 ? "Yesterday" : `${days} days ago`;
 }
 
+// Waiting: open this many days or more (a Settings choice later)
+export const WAITING_DAYS = 14;
+export function isWaiting(issue, now = new Date()) {
+    if (!isOpen(issue) || !issue.reportedAt) return false;
+    const day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    return (day(now) - day(new Date(issue.reportedAt))) / 86400000 >= WAITING_DAYS;
+}
+
 // The pin nearest a tap, close enough to be the one meant (a finger's width
 // round its head): pins have their tip on the spot, the head above it, and
 // are the same size on screen at any zoom.

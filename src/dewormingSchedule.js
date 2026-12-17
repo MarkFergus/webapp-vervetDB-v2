@@ -8,7 +8,8 @@
 //   "Robert 3m F/U deworming"      a follow-up
 //   "Top Section IC 6m deworming"  a section's introcages
 //   "Top & Middle IC 3m deworming", "H&B & Jala 6m deworming",
-//   "Global & James 6m deworming", "H&B/Jala 3m deworming"
+//   "Global & James 6m deworming", "H&B/Jala 3m deworming",
+//   "Gismo & Top IC 3m deworming"
 //                                  groups done together: each one's own
 //   "Global 3m + James 3m F/U deworming", "Gismo 3m, Royal 6m deworming"
 //                                  together, each its own session
@@ -64,8 +65,9 @@ export function readTitle(title, groups) {
     const session = `${match[2]}_month${match[3] ? "_fu" : ""}`;
     // (on a spaced "&" or a "/": "H&B" stays whole; "H&B/Jala" is both)
     const parts = match[1].split(/\s+&\s+|\s*\/\s*/).map((p) => p.trim());
-    // ("Top & Middle IC": the IC goes with each)
-    const introcages = IC_WORDS.test(parts.at(-1));
+    // ("Top & Middle IC": the IC goes with each; "Gismo & Top IC", "Top IC
+    // & Gismo": a troop with a section's introcages)
+    const lastIsIcs = IC_WORDS.test(parts.at(-1));
     const groupKeys = [];
     for (const part of parts) {
         if (ALL_ICS.test(part)) {
@@ -74,13 +76,12 @@ export function readTitle(title, groups) {
         }
         // ("Gismo Troop": the troop's name)
         const name = part.replace(IC_WORDS, "").replace(/\s+troop$/i, "").trim().toLowerCase();
-        const group = introcages
-            ? groups.find((g) => g.key === `ics:${name.charAt(0).toUpperCase()}${name.slice(1)}`)
-            : groups.find(
-                  (g) =>
-                      !g.key.startsWith("ics:") &&
-                      g.name.replace(/ Troop$/, "").toLowerCase() === (ALIASES[name] ?? name)
-              );
+        const section = () => groups.find((g) => g.key === `ics:${name.charAt(0).toUpperCase()}${name.slice(1)}`);
+        const troop = () =>
+            groups.find(
+                (g) => !g.key.startsWith("ics:") && g.name.replace(/ Troop$/, "").toLowerCase() === (ALIASES[name] ?? name)
+            );
+        const group = IC_WORDS.test(part) ? section() : (troop() ?? (lastIsIcs ? section() : undefined));
         if (!group) return null;
         groupKeys.push(group.key);
     }

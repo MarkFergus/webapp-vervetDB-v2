@@ -256,26 +256,44 @@ export function lastDose(sheets, monkeyId) {
 
 // Who's on a new sheet to start with, and with what:
 //   6-Month        every adult (3+)
-//   3-Month F/U    the 3-Month's monkeys (the group's latest), and the
-//                  introcage adults
+//   3-Month F/U    the 3-Month's monkeys (the group's latest): those
+//                  added while doing it too (from outside the group as
+//                  well), not accidental doses; with no 3-Month in
+//                  vervetDB, the introcage adults
 //   3-Month, 6-Month F/U   the introcage adults (they're dewormed every
 //                  session); the rest are chosen
+// A F/U's main deworming's "On different schedule" monkeys are on a
+// different schedule for its F/U too (different: true); the next 3-Month
+// or 6-Month starts afresh.
 // Every monkey in the group comes with a dewormer and dose ready, for when
 // it's ticked: a F/U's main deworming's (the same dewormer), or else its
 // last one, or none yet.
-//   → { [monkeyId]: { on, medication, dose, days } } (medication "": none)
+//   → { [monkeyId]: { on, medication, dose, days, different? } } (medication "": none)
 export function startingLines(group, session, sheets, today = new Date()) {
     const main = isFollowUp(session) ? groupSheets(sheets, group.key).find((s) => s.session === mainOf(session)) : null;
+    // (the main deworming's monkeys, not accidental doses)
+    const mainLines = (main?.lines ?? []).filter((l) => l.kind !== "accidental");
     const lines = {};
     for (const { monkey, introcage } of group.monkeys) {
         const adult = isAdult(monkey, today);
-        const fromMain = main?.lines.find((l) => l.monkeyId === monkey.id) ?? null;
+        const fromMain = mainLines.find((l) => l.monkeyId === monkey.id) ?? null;
         const on =
-            session === "6_month" ? adult : (introcage && adult) || (session === "3_month_fu" && Boolean(fromMain));
+            session === "6_month"
+                ? adult
+                : session === "3_month_fu" && main
+                  ? Boolean(fromMain)
+                  : introcage && adult;
         const last = fromMain ?? lastDose(sheets, monkey.id);
         lines[monkey.id] = last
             ? { on, medication: last.medication, dose: last.dose, days: last.days }
             : { on, medication: "", dose: "", days: 3 };
+        if (!on && main?.differentSchedule?.includes(monkey.id)) lines[monkey.id].different = true;
+    }
+    // (3-Month F/U: those added to the 3-Month from outside the group)
+    if (session === "3_month_fu") {
+        for (const l of mainLines.filter((x) => !(x.monkeyId in lines))) {
+            lines[l.monkeyId] = { on: true, medication: l.medication, dose: l.dose, days: l.days };
+        }
     }
     return lines;
 }

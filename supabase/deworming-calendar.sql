@@ -135,7 +135,8 @@ begin
 
     -- (the events kept: the next 6 months, and the last 4 for what's
     -- overdue and when each group's next one is due)
-    delete from public.deworming_calendar;
+    -- (with a "where": the website's connection refuses a delete without one)
+    delete from public.deworming_calendar where true;
     insert into public.deworming_calendar (uid, title, starts_on)
     select distinct on (e.uid, e.starts_on) e.uid, left(e.title, 200), e.starts_on
     from private.deworming_events(reply.content) e

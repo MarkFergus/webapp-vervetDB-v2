@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { IssuesTab } from "./MaintenanceIssues";
 import WholeMap from "./WholeMap";
 import { addIssue, addIssuePhotos, deleteIssue, fixIssue, loadMaintenanceIssues, saveJobOrder } from "./monkeyData";
-import { checkIssue, daysAgo, issuePlace, issueReport, issuesAt, moveJob, openIssues, pastIssues, photosWithRoom, pinAt } from "./issueRules";
+import { checkIssue, daysAgo, isWaiting, issuePlace, issueReport, issuesAt, moveJob, openIssues, pastIssues, photosWithRoom, pinAt } from "./issueRules";
 import { buildMorningBrief } from "./morningBriefRules";
 
 vi.mock("./monkeyData", async (importOriginal) => ({
@@ -121,6 +121,13 @@ describe("the rules", () => {
     });
 });
 
+test("Waiting: open 14 days or more (by the calendar day), not once it's done", () => {
+    const now = new Date(2026, 10, 15, 8);
+    expect(isWaiting(issue(1, 1, "Gate", { reportedAt: new Date(2026, 10, 2, 17).toISOString() }), now)).toBe(false);
+    expect(isWaiting(issue(1, 1, "Gate", { reportedAt: new Date(2026, 10, 1, 17).toISOString() }), now)).toBe(true);
+    expect(isWaiting(issue(1, 1, "Gate", { reportedAt: new Date(2026, 9, 1).toISOString(), status: "fixed" }), now)).toBe(false);
+});
+
 describe("the Issues tab", () => {
     const LIST = [
         issue(1, 1, "Gate sticking"),
@@ -141,6 +148,8 @@ describe("the Issues tab", () => {
         const items = screen.getAllByRole("listitem");
         expect(items.map((li) => within(li).getByRole("link").textContent)).toEqual(["Goliath A", "Goliath"]);
         expect(within(items[0]).getByText("Urgent")).toBeInTheDocument();
+        // (both from early November: waiting over 14 days)
+        expect(within(items[0]).getByText("Waiting")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Open (2)" })).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Closed" }));
         expect(screen.getByText(/Closed by Lee, 4 Nov 2026: Duplicate/)).toBeInTheDocument();
@@ -366,14 +375,18 @@ describe("the map", () => {
         expect(screen.queryByRole("button", { name: "Add Job" })).not.toBeInTheDocument();
     });
 
-    test("staff: pins for the open issues, which can be hidden", async () => {
+    test("staff: pins for the open issues, hidden until the eye's pressed; how many on it, red with an urgent one", async () => {
         const user = userEvent.setup();
         const { baseElement } = render(<WholeMap onClose={() => {}} enclosures={ENCLOSURES} canIssues />);
-        await screen.findByRole("button", { name: "Hide Jobs (2)" });
+        const eye = await screen.findByRole("button", { name: "Show Jobs (2)" });
+        expect(eye).toHaveAttribute("aria-pressed", "false");
+        expect(baseElement.querySelectorAll("[data-issue]")).toHaveLength(0);
+        expect(eye.querySelector(".WholeMap-issueCount")).toHaveTextContent("2");
+        expect(eye.querySelector(".WholeMap-issueCount")).toHaveClass("is-urgent");
+        await user.click(eye);
         await waitFor(() => expect(baseElement.querySelectorAll("[data-issue]")).toHaveLength(1));
         await user.click(screen.getByRole("button", { name: "Hide Jobs (2)" }));
         expect(baseElement.querySelectorAll("[data-issue]")).toHaveLength(0);
-        expect(screen.getByRole("button", { name: "Show Jobs (2)" })).toHaveAttribute("aria-pressed", "false");
     });
 
     test("Report Issue asks for the spot, and Cancel goes back", async () => {

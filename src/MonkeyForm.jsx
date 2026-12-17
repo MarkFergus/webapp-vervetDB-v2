@@ -19,7 +19,7 @@ import {
     troopHome,
 } from "./monkeyData";
 import { ARRIVAL_CONDITIONS, ARRIVAL_REASONS, isBornHere } from "./arrival";
-import { SPECIES } from "./species";
+import { speciesChoices } from "./species";
 import { seasonOf } from "./ages";
 import useArrivalInfo from "./useArrivalInfo";
 import useMonitoring from "./useMonitoring";
@@ -632,7 +632,7 @@ function MonkeyForm({
                                 <label className="MonkeyForm-field">
                                     <span>Species</span>
                                     <select value={form.species} onChange={set("species")}>
-                                        {Object.entries(SPECIES).map(([key, label]) => (
+                                        {speciesChoices(form.species).map(([key, label]) => (
                                             <option key={key} value={key}>
                                                 {label}
                                             </option>

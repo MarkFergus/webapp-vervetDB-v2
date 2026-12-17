@@ -816,7 +816,8 @@ test("Species: changed in Edit and saved (once the database has species)", async
     expect(within(field("Species")).getAllByRole("option").map((o) => o.textContent)).toEqual([
         "Vervet Monkey",
         "Samango Monkey",
-        "Bush Baby",
+        "Lesser Bushbaby",
+        "Greater Bushbaby",
     ]);
     await user.selectOptions(field("Species"), "samango");
     await user.click(within(form()).getByRole("button", { name: "Save" }));

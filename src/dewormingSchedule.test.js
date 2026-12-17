@@ -314,6 +314,13 @@ test('"+": together, each with its own session', () => {
     expect(readEvent("Gismo & Introcages 3m deworming", GROUPS)).toEqual([
         { groupKeys: ["troop:4", "ics:Top", "ics:Middle", "ics:Bottom"], session: "3_month" },
     ]);
+    // (a troop with one section's introcages, either way round)
+    expect(readEvent("Gismo & Top IC 3m deworming", GROUPS)).toEqual([{ groupKeys: ["troop:4", "ics:Top"], session: "3_month" }]);
+    expect(readEvent("Top IC & Gismo 6m F/U deworming", GROUPS)).toEqual([{ groupKeys: ["ics:Top", "troop:4"], session: "6_month_fu" }]);
+    expect(readEvent("H&B and Middle Section Introcages 3m deworming", GROUPS)).toEqual([{ groupKeys: ["troop:2", "ics:Middle"], session: "3_month" }]);
+    expect(readEvent("Gismo & Top & Bottom IC 3m deworming", GROUPS)).toEqual([{ groupKeys: ["troop:4", "ics:Top", "ics:Bottom"], session: "3_month" }]);
+    // (still not guessed: no IC, and no such troop)
+    expect(readEvent("Top & Gismo 3m deworming", GROUPS)).toBeNull();
     // (written by someone who doesn't know the usual way: the same)
     const reads = (title) => readEvent(title, GROUPS);
     expect(reads("Gismo 3m deworming (follow up)")).toEqual([{ groupKeys: ["troop:4"], session: "3_month_fu" }]);

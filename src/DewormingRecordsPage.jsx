@@ -139,14 +139,18 @@ function PrepareSheet({ groups, sheets, monkeys, editing, custom = false, onSave
     const fresh = useCallback(
         (g, s) => {
             const start = g ? startingLines(g, s, sheets) : {};
+            // (the group, and anyone a F/U brings from its main deworming)
+            const ids = [...new Set([...(g?.monkeys ?? []).map(({ monkey }) => monkey.id), ...Object.keys(start).map(Number)])];
             return Object.fromEntries(
-                (g?.monkeys ?? []).map(({ monkey }) => [
-                    monkey.id,
-                    formLine(start[monkey.id] ?? { medication: "", dose: "", days: 3 }, Boolean(start[monkey.id]?.on)),
-                ])
+                ids
+                    .filter((id) => monkeys.some((m) => m.id === id))
+                    .map((id) => [
+                        id,
+                        formLine(start[id] ?? { medication: "", dose: "", days: 3 }, Boolean(start[id]?.on), Boolean(start[id]?.different)),
+                    ])
             );
         },
-        [sheets]
+        [sheets, monkeys]
     );
     const [lines, setLines] = useState(() => {
         if (custom && !editing) return {};

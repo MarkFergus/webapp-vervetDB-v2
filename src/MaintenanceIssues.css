@@ -40,6 +40,23 @@
 }
 
 /* Urgent: red, and it says so */
+/* Waiting: open 14 days or more */
+.Issues-waiting {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 7px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--amber-text);
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    vertical-align: middle;
+}
+.WholeMap-cardCount .Issues-waiting {
+    margin-left: 8px;
+}
+
 .Issues-urgent {
     display: inline-flex;
     align-items: center;

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { IconAlertTriangle, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconCopy, IconDownload, IconPencil, IconPhotoPlus, IconPlus, IconTrash, IconX } from "@tabler/icons-react";
+import { IconAlertTriangle, IconHourglassLow, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconCopy, IconDownload, IconPencil, IconPhotoPlus, IconPlus, IconTrash, IconX } from "@tabler/icons-react";
 import useDialog, { lockScroll, unlockScroll } from "./useDialog";
 import CloseButton from "./CloseButton";
 import ImagePreview from "./ImagePreview";
@@ -11,7 +11,7 @@ import { enclosureHash, isBuilding } from "./enclosures";
 import { fullName } from "./places";
 import { dayText } from "./babyRecords";
 import { maintenancePlaces } from "./maintenanceRecords";
-import { MAX_ISSUE_PHOTOS, checkIssue, daysAgo, isOpen, issueReport, jobListText, moveJob, issuesAt, openIssues, pastIssues, photosWithRoom } from "./issueRules";
+import { MAX_ISSUE_PHOTOS, checkIssue, daysAgo, isOpen, isWaiting, issueReport, jobListText, moveJob, issuesAt, openIssues, pastIssues, photosWithRoom } from "./issueRules";
 import "./RecordsPage.css"; // (its pop-ups, hints and messages)
 import "./MaintenanceLog.css";
 import "./MaintenanceIssues.css";
@@ -57,6 +57,14 @@ export const UrgentBadge = () => (
     <span className="Issues-urgent">
         <IconAlertTriangle size={13} stroke={2.2} aria-hidden="true" />
         Urgent
+    </span>
+);
+
+// Open WAITING_DAYS or more (issueRules), in amber
+export const WaitingBadge = () => (
+    <span className="Issues-waiting">
+        <IconHourglassLow size={13} stroke={2.2} aria-hidden="true" />
+        Waiting
     </span>
 );
 
@@ -479,6 +487,7 @@ function IssueItem({ issue, enclosures, me, showPlace = true, onFix, onEdit, onD
                             <span className="MaintenancePage-place">–</span>
                         ))}
                     {issue.urgent && isOpen(issue) && <UrgentBadge />}
+                    {isWaiting(issue) && <WaitingBadge />}
                 </div>
                 <p className="Issues-details">{issue.details}</p>
                 {/* (with After photos: these are Before) */}

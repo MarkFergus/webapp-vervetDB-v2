@@ -21,8 +21,8 @@ import { enclosureHash, isInside } from "./enclosures";
 import { fullName } from "./places";
 import { thumbUrl } from "./photoPaths";
 import { loadMaintenanceIssues } from "./monkeyData";
-import { AddPhotosButton, IssueFixDialog, IssuePhotos, IssueReportDialog, UrgentBadge, reportedWords } from "./MaintenanceIssues";
-import { issuePlace, openIssues, pinAt } from "./issueRules";
+import { AddPhotosButton, IssueFixDialog, IssuePhotos, IssueReportDialog, UrgentBadge, WaitingBadge, reportedWords } from "./MaintenanceIssues";
+import { isWaiting, issuePlace, openIssues, pinAt } from "./issueRules";
 import { fallbackTo } from "./photoFallback";
 import "./SanctuaryMap.css";
 import "./WholeMap.css";
@@ -38,7 +38,8 @@ import "./WholeMap.css";
 // dot where the phone is (mapGeo.js), with
 // a circle for how sure it is. The position stays on the phone, and it's
 // only followed while the map is open with My Location on.
-// Staff (canIssues): open maintenance issues as pins, with an eye to hide them,
+// Staff (canIssues): open maintenance issues as pins, hidden until the eye
+// (with how many, red with an urgent one) shows them,
 // and Add Job: tap the spot (again to move it), then say what's wrong.
 
 // The whole page, until the drawing on it has been measured (the map file
@@ -108,7 +109,7 @@ function WholeMap({ onClose, enclosures = [], monkeys = [], canIssues = false })
     // tapped; reporting: { point, place, nearby } (no point: waiting for a tap);
     // the pop-up: "report" or "fix"
     const [issues, setIssues] = useState([]);
-    const [pinsOn, setPinsOn] = useState(true);
+    const [pinsOn, setPinsOn] = useState(false);
     const [pickedIssue, setPickedIssue] = useState(null);
     const [reporting, setReporting] = useState(null);
     const [issueDialog, setIssueDialog] = useState(null);
@@ -494,6 +495,14 @@ function WholeMap({ onClose, enclosures = [], monkeys = [], canIssues = false })
                                     }}
                                 >
                                     {pinsOn ? <IconEye size={18} aria-hidden="true" /> : <IconEyeOff size={18} aria-hidden="true" />}
+                                    {issues.length > 0 && (
+                                        <span
+                                            className={`WholeMap-issueCount${issues.some((i) => i.urgent) ? " is-urgent" : ""}`}
+                                            aria-hidden="true"
+                                        >
+                                            {issues.length}
+                                        </span>
+                                    )}
                                 </button>
                             </div>
                         )}
@@ -538,7 +547,10 @@ function WholeMap({ onClose, enclosures = [], monkeys = [], canIssues = false })
                                         <h3>{issueCardPlace ? fullName(issueCardPlace.name) : "Issue"}</h3>
                                         <p className="WholeMap-issueDetails">{pickedIssue.details}</p>
                                         <IssuePhotos paths={pickedIssue.photoPaths} />
-                                        <p className="WholeMap-cardCount">{reportedWords(pickedIssue)}</p>
+                                        <p className="WholeMap-cardCount">
+                                            {reportedWords(pickedIssue)}
+                                            {isWaiting(pickedIssue) && <WaitingBadge />}
+                                        </p>
                                         <div className="WholeMap-issueButtons">
                                             <button type="button" className="Modal-edit is-confirm" onClick={() => setIssueDialog("fix")}>
                                                 Job Done

@@ -161,7 +161,7 @@ export function toAppMonkey(row) {
     // newcomer: bandits-tracking.sql
     if ("status_from" in row) monkey.statusFrom = row.status_from;
     if ("joined_wild" in row) monkey.joinedWild = row.joined_wild;
-    // ...and a species: "vervet", "samango" or "bush_baby" (species.sql)
+    // ...and a species: "vervet", "samango", "lesser_bushbaby" or "greater_bushbaby" (species.sql, bushbabies.sql; "bush_baby" before it)
     if ("species" in row) monkey.species = row.species;
     // ...and a birth date: "2026-11-12" or null (unknown), and whether it's
     // a guess (birth-date.sql)

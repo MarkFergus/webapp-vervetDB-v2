@@ -221,6 +221,29 @@ describe("a new sheet's starting point", () => {
         expect(lastDose(sheets, 1)).toEqual({ medication: "Panacur", dose: "1/2 tsp", days: 3 });
     });
 
+    test("3-Month F/U: those added to the 3-Month come too (from outside the group as well), not accidental doses", () => {
+        const sheets = [
+            sheet(2, "3_month", "2026-08-01", [
+                line(1, "Panacur", "1/2 tsp"),
+                { ...line(2, "Panacur", "1/4 tsp"), kind: "added", fromDay: 2 },
+                { ...line(4, "Panacur", "1/4 tsp"), kind: "accidental", fromDay: 1 },
+                { ...line(99, "Albendazole", "1/4 tab"), kind: "added", fromDay: 1 },
+            ]),
+        ];
+        const lines = startingLines(dd, "3_month_fu", sheets, today);
+        expect(ticks(lines)).toEqual({ 1: true, 2: true, 3: false, 4: false, 99: true });
+        expect(lines[99]).toEqual({ on: true, medication: "Albendazole", dose: "1/4 tab", days: 3 });
+    });
+
+    test("On different schedule: carried to the F/U, not to the next 3-Month or 6-Month", () => {
+        const three = sheet(2, "3_month", "2026-08-01", [line(1, "Panacur", "1/2 tsp")], { differentSchedule: [3] });
+        const six = sheet(1, "6_month", "2026-05-01", [line(1, "Albendazole", "1/4 tab")], { differentSchedule: [2] });
+        expect(startingLines(dd, "3_month_fu", [three], today)[3].different).toBe(true);
+        expect(startingLines(dd, "6_month_fu", [six], today)[2].different).toBe(true);
+        expect(Object.values(startingLines(dd, "6_month", [three, six], today)).some((l) => l.different)).toBe(false);
+        expect(Object.values(startingLines(dd, "3_month", [three, six], today)).some((l) => l.different)).toBe(false);
+    });
+
     test("the paper sheet's short introcage names: Gol A, Bach B, Rob B1, Cal A; others as they are", () => {
         const place = (id, name, parentId = null) => ({ id, name, parentId, type: parentId ? "introcage" : "troop" });
         const enclosures = [
