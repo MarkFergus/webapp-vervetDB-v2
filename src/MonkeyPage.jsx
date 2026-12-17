@@ -275,8 +275,8 @@ function MonkeyRecord({ monkey, staff, onEdit, onOpenCard, inert, back, onStatus
     const vetElsewhere = {
         vet_visit: {
             add: (v) =>
-                saveVetVisit(null, { ...vetValues(v), practice: v.vet, practiceOther: v.vetOther, reason: v.vetReason }).then(() => {
-                    if (v.vetReason === "vasectomy") setVasectomyAdded(true);
+                saveVetVisit(null, { ...vetValues(v), practice: v.vet, practiceOther: v.vetOther, reason: v.vetReason, addVasectomy: v.addVasectomy }).then(() => {
+                    if (v.vetReason === "vasectomy" && v.addVasectomy !== false) setVasectomyAdded(true);
                     records.reload();
                 }),
             update: (id, v) =>

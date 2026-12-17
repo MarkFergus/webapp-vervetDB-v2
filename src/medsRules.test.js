@@ -1,4 +1,4 @@
-import { seasonLabel, vasectomyStatus, vasectomyWhatsApp, vasectomyYears, vetFormProblems, vetName } from "./medsRules";
+import { seasonLabel, vasectomyStatus, vasectomyWhatsApp, vasectomyYears, vetFormProblems, vetName, vetReasonChoices } from "./medsRules";
 import { timelineMonths } from "./timelineRules";
 import { tidyChanges } from "./activityWords";
 
@@ -108,4 +108,10 @@ describe("elsewhere: the Timeline and Staff Activity", () => {
         ];
         expect(tidyChanges(changes).map((c) => c.action)).toEqual(["added", "changed"]);
     });
+});
+
+test("Vet Visit reasons: no Necropsy to choose (the monkey's archived by then), unless editing one that has it", () => {
+    expect(vetReasonChoices("").map(([key]) => key)).not.toContain("necropsy");
+    expect(vetReasonChoices("surgery").map(([key]) => key)).toEqual(["assessment", "check_up", "vasectomy", "emergency", "surgery", "euthanasia", "other"]);
+    expect(vetReasonChoices("necropsy").map(([key]) => key)).toContain("necropsy");
 });

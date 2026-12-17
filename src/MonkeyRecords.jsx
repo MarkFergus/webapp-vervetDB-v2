@@ -12,7 +12,7 @@ import { SICKBAY_UNIT, placeChoices } from "./enclosures";
 import { fullName } from "./places";
 import { MAX_CHIP_NOTE, chipNumberProblem, microchipText, parseMicrochip } from "./chipRules";
 import useScrollIntoView from "./useScrollIntoView";
-import { MAX_OTHER_VET, MAX_VET_DETAILS, MAX_WEIGHT_NOTE, VASECTOMY_VETS, VET_PRACTICES, VET_REASONS, gramsFromKg, weightProblem } from "./medsRules";
+import { MAX_OTHER_VET, MAX_VET_DETAILS, MAX_WEIGHT_NOTE, VASECTOMY_VETS, VET_PRACTICES, gramsFromKg, vetReasonChoices, weightProblem } from "./medsRules";
 import {
     amountForUnit,
     DEWORMERS,
@@ -532,6 +532,10 @@ function RecordForm({ section, initial, places = [], elsewhere = [], locked = fa
     const max = microchip ? MAX_CHIP_NOTE : ((locked || elsewhere.includes(values.category)) && SAVED_ELSEWHERE[values.category]) || MAX_RECORD;
     const placeOf = (pick, other) => (pick === OTHER ? other.trim() : pick);
 
+    // (a new Vet Visit for a vasectomy: its Vasectomy record too, unless it
+    // didn't go ahead; not when changing one)
+    const askVasectomy = values.category === "vet_visit" && values.vetReason === "vasectomy" && !initial?.vetReason;
+
     async function confirm() {
         if (!values.date) return setProblem("Please choose the date.");
         if (!values.category) return setProblem("Please choose a category.");
@@ -579,7 +583,14 @@ function RecordForm({ section, initial, places = [], elsewhere = [], locked = fa
         setBusy(true);
         setProblem(null);
         try {
-            const vet = vetKind ? { vet: values.vet, vetOther: values.vetOther ?? "", vetReason: values.vetReason ?? "" } : {};
+            const vet = vetKind
+                ? {
+                      vet: values.vet,
+                      vetOther: values.vetOther ?? "",
+                      vetReason: values.vetReason ?? "",
+                      ...(askVasectomy && { addVasectomy: values.addVasectomy !== false }),
+                  }
+                : {};
             const photos = photosOn && picked.photos.length > 0 ? { photos: picked.photos } : {};
             const grams = weight ? { grams: gramsFromKg(values.weightKg) } : {};
             await onSave({ date: values.date, category: values.category, details, ...movePlaces, ...vet, ...photos, ...grams });
@@ -664,7 +675,7 @@ function RecordForm({ section, initial, places = [], elsewhere = [], locked = fa
                                 <option value="" disabled>
                                     Choose…
                                 </option>
-                                {Object.entries(VET_REASONS).map(([key, label]) => (
+                                {vetReasonChoices(values.vetReason).map(([key, label]) => (
                                     <option key={key} value={key}>
                                         {label}
                                     </option>
@@ -673,6 +684,16 @@ function RecordForm({ section, initial, places = [], elsewhere = [], locked = fa
                         </label>
                     )}
                 </div>
+            )}
+            {askVasectomy && (
+                <label className="Vet-alsoVasectomy">
+                    <input
+                        type="checkbox"
+                        checked={values.addVasectomy !== false}
+                        onChange={(e) => setValues({ ...values, addVasectomy: e.target.checked })}
+                    />
+                    <span>Also add a Vasectomy record</span>
+                </label>
             )}
             {vetKind && values.vet === "other" && (
                 <label>

@@ -26,6 +26,10 @@ export const VET_REASONS = {
     other: "Other",
 };
 
+// The forms' reasons: not Necropsy (after death: the monkey's archived, so
+// not in the forms' lists), unless it's the one being edited
+export const vetReasonChoices = (current) => Object.entries(VET_REASONS).filter(([key]) => key !== "necropsy" || key === current);
+
 export const MAX_VET_DETAILS = 500;
 export const MAX_OTHER_VET = 100;
 

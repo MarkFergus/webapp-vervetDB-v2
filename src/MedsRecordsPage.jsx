@@ -22,6 +22,7 @@ import {
     VASECTOMY_VETS,
     VET_PRACTICES,
     VET_REASONS,
+    vetReasonChoices,
     VASECTOMY_STATUS_WORDS,
     MAX_WEIGHT_NOTE,
     chipQuestion,
@@ -84,6 +85,9 @@ function VetForm({ kind, choices, entry = null, name = "", onSave, onCancel }) {
     const [other, setOther] = useState(entry ? (visit ? entry.practiceOther : entry.vetOther) : "");
     const [reason, setReason] = useState(entry?.reason ?? "");
     const [details, setDetails] = useState(entry?.details ?? "");
+    // (a new Vasectomy visit: its Vasectomy record too, unless it didn't go ahead)
+    const [addVasectomy, setAddVasectomy] = useState(true);
+    const askVasectomy = visit && !entry && reason === "vasectomy";
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState(null);
@@ -101,7 +105,7 @@ function VetForm({ kind, choices, entry = null, name = "", onSave, onCancel }) {
         try {
             await onSave(
                 visit
-                    ? { monkeyId: monkey.id, date, practice: place, practiceOther: other, reason, details }
+                    ? { monkeyId: monkey.id, date, practice: place, practiceOther: other, reason, details, ...(askVasectomy && { addVasectomy }) }
                     : { monkeyId: monkey.id, date, vet: place, vetOther: other, details }
             );
         } catch (error) {
@@ -120,7 +124,7 @@ function VetForm({ kind, choices, entry = null, name = "", onSave, onCancel }) {
     const describe = (field) => (errors[field] ? { "aria-describedby": `${id}-${field}-error`, "aria-invalid": true } : {});
     // (what else saving does, to know before saving)
     const also = entry ? editWords(visit, entry, { place, reason }) : visit
-        ? reason === "vasectomy"
+        ? reason === "vasectomy" && addVasectomy
             ? "A Vet Visit and a Vasectomy record will also be added to Medical records, and Vasectomised? set to Yes."
             : "A Vet Visit record will also be added to Medical records."
         : place && place !== "on_site"
@@ -167,7 +171,7 @@ function VetForm({ kind, choices, entry = null, name = "", onSave, onCancel }) {
                         <label htmlFor={`${id}-reason`}>Reason</label>
                         <select id={`${id}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} {...describe("reason")}>
                             <option value="">Choose…</option>
-                            {Object.entries(VET_REASONS).map(([id, label]) => (
+                            {vetReasonChoices(reason).map(([id, label]) => (
                                 <option key={id} value={id}>
                                     {label}
                                 </option>
@@ -206,6 +210,12 @@ function VetForm({ kind, choices, entry = null, name = "", onSave, onCancel }) {
                     {details.length} / {MAX_VET_DETAILS}
                 </span>
             </div>
+            {askVasectomy && (
+                <label className="Vet-alsoVasectomy">
+                    <input type="checkbox" checked={addVasectomy} onChange={(e) => setAddVasectomy(e.target.checked)} />
+                    <span>Also add a Vasectomy record</span>
+                </label>
+            )}
             <p className="RecordsPage-hint">{also}</p>
             {problem && (
                 <p className="RecordsPage-problem" role="alert">

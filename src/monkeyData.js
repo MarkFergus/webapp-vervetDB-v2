@@ -823,7 +823,8 @@ export async function loadVetVisits(year) {
 }
 
 // A new vet visit (id null) or a change to one. values: { monkeyId, date,
-// practice, practiceOther, reason, details }
+// practice, practiceOther, reason, details, addVasectomy (new Vasectomy
+// visits: false, no Vasectomy record) }
 export async function saveVetVisit(id, values) {
     const row = {
         visit_date: values.date,
@@ -832,9 +833,12 @@ export async function saveVetVisit(id, values) {
         reason: values.reason,
         details: values.details.trim() || null,
     };
+    // (a new Vasectomy visit without its Vasectomy record: vet-visit-no-vasectomy.sql)
+    if (!id && values.reason === "vasectomy" && values.addVasectomy === false) row.add_vasectomy = false;
     const { data, error } = id
         ? await supabase.from("vet_visits").update(row).eq("id", id).select(VET_VISIT_COLUMNS).single()
         : await supabase.from("vet_visits").insert({ ...row, monkey_id: values.monkeyId }).select(VET_VISIT_COLUMNS).single();
+    if (error?.code === "PGRST204" && "add_vasectomy" in row) throw new Error("Please run supabase/vet-visit-no-vasectomy.sql first.");
     if (error) throw error.code === "PGRST205" ? medsProblem(error) : saveProblem(error);
     return toVetVisit(data);
 }

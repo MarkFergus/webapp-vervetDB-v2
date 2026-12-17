@@ -289,3 +289,21 @@
         width: 100%;
     }
 }
+
+/* Vet Visit (Vasectomy): Also add a Vasectomy record (Meds & Sickbay, Full Profile) */
+.Vet-alsoVasectomy {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.Vet-alsoVasectomy input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    flex: none;
+    accent-color: var(--green);
+}

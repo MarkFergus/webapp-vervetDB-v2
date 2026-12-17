@@ -186,6 +186,17 @@ describe("Vet Visits", () => {
         expect(
             screen.getByText("A Vet Visit and a Vasectomy record will also be added to Medical records, and Vasectomised? set to Yes.")
         ).toBeInTheDocument();
+        // (it didn't go ahead: unticked, just the visit)
+        const tick = screen.getByRole("checkbox", { name: "Also add a Vasectomy record" });
+        expect(tick).toBeChecked();
+        await user.click(tick);
+        expect(screen.getByText("A Vet Visit record will also be added to Medical records.")).toBeInTheDocument();
+        await user.type(screen.getByRole("searchbox", { name: "Search monkeys" }), "dai");
+        await user.click(screen.getByRole("button", { name: /Daisy/ }));
+        await user.selectOptions(screen.getByLabelText("Vet Practice"), "Serala Animal Clinic");
+        saveVetVisit.mockResolvedValue({ ...VISIT, id: 10 });
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(saveVetVisit).toHaveBeenCalledWith(null, expect.objectContaining({ reason: "vasectomy", addVasectomy: false })));
     });
 
     test("Delete (their own): asks first", async () => {
