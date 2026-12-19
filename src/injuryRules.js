@@ -11,9 +11,15 @@ const daysBetween = (from, to) => {
     return Math.round((at(to) - at(from)) / 86400000);
 };
 
+// An injury's latest date: the day it healed, or else its last update (with
+// none yet, the day it happened)
+export function latestDate(entry) {
+    if (entry.healedOn) return entry.healedOn;
+    return (entry.updates ?? []).reduce((latest, u) => (u.date > latest ? u.date : latest), entry.date);
+}
+
 // Whether a current injury is due an update (today: "2026-10-30")
 export function updateNeeded(entry, today) {
     if (entry.healedOn || !today) return false;
-    const last = (entry.updates ?? []).reduce((latest, u) => (u.date > latest ? u.date : latest), entry.date);
-    return daysBetween(last, today) >= UPDATE_DUE_DAYS;
+    return daysBetween(latestDate(entry), today) >= UPDATE_DUE_DAYS;
 }

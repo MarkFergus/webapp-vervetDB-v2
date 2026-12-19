@@ -221,6 +221,29 @@ test("Past: a monkey who's left (from this troop) keeps their healed injuries, n
     expect(within(tom).queryByRole("button", { name: "Restore" })).toBeNull();
 });
 
+test("Injuries: the latest date first (the injury's or its last update's; Past: the day it healed)", async () => {
+    const update = (date) => [{ id: 9, date, details: "Healing", loggedBy: "u-9" }];
+    loadCurrentInjuries.mockResolvedValue([
+        injury(1, 1, { date: "2026-10-20" }),
+        injury(2, 2, { date: "2026-10-05" }),
+        injury(3, 3, { date: "2026-09-01", updates: update("2026-11-10") }),
+        injury(4, 1, { date: "2026-10-01", updates: update("2026-11-01") }),
+    ]);
+    loadPastInjuries.mockResolvedValue([
+        injury(5, 1, { date: "2026-11-01", healedOn: "2026-11-05" }),
+        injury(6, 2, { date: "2026-10-01", healedOn: "2026-11-20" }),
+    ]);
+    localStorage.setItem("vervetdb-injuries-all", "1");
+    open(EDITOR);
+    const names = (list) => within(list).getAllByRole("list").map((l) => l.getAttribute("aria-label")).filter((n) => n?.endsWith("'s injuries"));
+    expect(names(await screen.findByRole("list", { name: "Current injuries" }))).toEqual(["Rex's injuries", "Pip's injuries", "Abby's injuries"]);
+    // (each monkey's own too)
+    const pip = screen.getByRole("list", { name: "Pip's injuries" });
+    expect(within(pip).getAllByText(/^Cut/).map((el) => el.textContent)).toEqual(["Cut 4", "Cut 1"]);
+    await userEvent.click(screen.getByRole("tab", { name: "Past" }));
+    expect(names(await screen.findByRole("list", { name: "Past injuries" }))).toEqual(["Abby's injuries", "Pip's injuries"]);
+});
+
 test("Conditions: the monkey with the latest condition first", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     loadConditions.mockImplementation(async (ids) =>

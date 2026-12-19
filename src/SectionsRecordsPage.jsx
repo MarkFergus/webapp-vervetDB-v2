@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { IconPlus } from "@tabler/icons-react";
 import { InjuryForm, InjuryItem, useInjuryList } from "./Injuries";
+import { latestDate } from "./injuryRules";
 import { hasTroop } from "./enclosures";
 import { monkeysIn } from "./stats";
 import { fullName, homeName, placeLabel } from "./places";
@@ -22,6 +23,8 @@ import "./SectionsRecordsPage.css";
 //               description, newest first, the last 6
 //               months (Show Older for more); the monkeys here now.
 //               Looking only: they're changed on the monkey's Full Profile
+//   Injuries    by monkey, the latest date first (the injury's or its last
+//               update's; Past: the day it healed)
 //   Current  each injury's date and description, its updates, Add Update
 //            and Healed? (it then moves to Past); New Injury: pick the
 //            monkey, then the date and description
@@ -213,13 +216,16 @@ export default function SectionsRecordsPage({ monkeys = [], enclosures = [], sta
     const [adding, setAdding] = useState(false);
     const troopName = all ? "any troop" : troop ? `${fullName(troop.name)} Troop` : "this troop";
 
-    // The troop's monkeys with current injuries, by name
+    // The troop's monkeys with injuries, the latest date first (each one's
+    // injuries too)
+    const latestFirst = (a, b) => latestDate(b).localeCompare(latestDate(a));
     const loadedEntries = Array.isArray(injuries.entries) ? injuries.entries : [];
     const entries = past ? loadedEntries.filter((e) => older.within(e.healedOn)) : loadedEntries;
     const hidden = loadedEntries.length - entries.length;
     const injured = shownMonkeys
-        .map((monkey) => ({ monkey, list: entries.filter((e) => e.monkeyId === monkey.id) }))
-        .filter((g) => g.list.length);
+        .map((monkey) => ({ monkey, list: entries.filter((e) => e.monkeyId === monkey.id).sort(latestFirst) }))
+        .filter((g) => g.list.length)
+        .sort((a, b) => latestFirst(a.list[0], b.list[0]) || a.monkey.name.localeCompare(b.monkey.name));
 
     return (
         <div className="SectionsPage">

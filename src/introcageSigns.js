@@ -1,5 +1,5 @@
 // Introcage Signs (Documents): a sign for each introcage chosen, to print
-// and put up on the cage. Each is 12 × 16 cm (portrait), two to a landscape
+// and put up on the cage. Each is 12.5 × 17 cm (portrait), two to a landscape
 // A4 page, with a thin border to cut along. A cage with more than three
 // monkeys (or too much to fit) gets a whole portrait A4 page instead.
 // On a sign: the introcage's name and section, then each monkey (oldest
@@ -23,7 +23,7 @@ export const HALF_SIGN_MOST = 3;
 // Sizes in points (1 mm = 72 / 25.4 pt); qr: the QR code's size (big
 // enough for a phone to read from arm's length)
 const MM = 72 / 25.4;
-export const HALF_SIGN = { width: 120 * MM, height: 160 * MM, padding: 8 * MM, qr: 25 * MM };
+export const HALF_SIGN = { width: 125 * MM, height: 170 * MM, padding: 8 * MM, qr: 25 * MM };
 // A whole page's sign: A4 portrait less a 12 mm margin
 export const FULL_SIGN = { width: 186 * MM, height: 273.6 * MM, padding: 11 * MM, qr: 30 * MM };
 
@@ -35,17 +35,20 @@ export const signLink = (introcage) => `${SITE_URL}#enclosure/${introcage.id}`;
 // The text sizes on a half sign (a whole page's: FULL_SCALE times bigger),
 // and how far a crowded sign can shrink (a half sign: before it takes a
 // whole page)
-// (the user's pick, 2026-10-16: big enough to read on a cage, not shouting)
+// (the user's pick, 2026-10-16: big enough to read on a cage, not shouting;
+// each a point bigger, 2026-12-19)
 export const TEXT = {
-    title: 24,
-    section: 10.5,
-    name: 17,
-    details: 11,
-    bio: 11,
-    caption: 8,
-    updated: 6,
+    title: 25,
+    section: 11.5,
+    name: 18,
+    details: 12,
+    bio: 12,
+    caption: 9,
+    updated: 7,
 };
 export const LINE = 1.3;
+// (the title's: closer to the section under it)
+export const TITLE_LINE = 1.2;
 export const FULL_SCALE = 1.25;
 const SMALLEST = 0.8;
 
@@ -146,8 +149,8 @@ export function lineCount(text, size, width, bold = false) {
 export function signHeight(sign, scale, box) {
     const width = box.width - 2 * box.padding;
     const size = (key) => TEXT[key] * scale;
-    const lines = (text, key, bold) => lineCount(text, size(key), width, bold) * size(key) * LINE;
-    let height = lines(sign.title, "title", true) + size("section") * LINE + gaps(scale).rule;
+    const lines = (text, key, bold, line = LINE) => lineCount(text, size(key), width, bold) * size(key) * line;
+    let height = lines(sign.title, "title", true, TITLE_LINE) + size("section") * LINE + gaps(scale).rule;
     sign.monkeys.forEach((m, i) => {
         if (i > 0) height += gaps(scale).monkey;
         height += lines(m.name, "name", true);
@@ -164,7 +167,7 @@ export function signHeight(sign, scale, box) {
 // The space under the section (with its line), between monkeys, above a
 // bio, each side of the line above the additional information, and above
 // the footer (the QR code and "Updated …")
-export const gaps = (scale) => ({ rule: 18 * scale, monkey: 14 * scale, bio: 3 * scale, extra: 9 * scale, updated: 8 * scale });
+export const gaps = (scale) => ({ rule: 10 * scale, monkey: 14 * scale, bio: 3 * scale, extra: 9 * scale, updated: 8 * scale });
 
 // An empty introcage with nothing written about it
 export const EMPTY_TEXT = "No monkeys in this introcage right now.";

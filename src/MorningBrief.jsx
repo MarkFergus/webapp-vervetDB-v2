@@ -68,7 +68,7 @@ export default function MorningBrief() {
         if (form.enabled && !form.sections.length) return setStatus({ problem: "Please tick at least one section to include." });
         setStatus("saving");
         try {
-            await saveBriefSettings(user.id, form);
+            await saveBriefSettings(form);
             setSaved(form);
             setStatus("saved");
         } catch (error) {

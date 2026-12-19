@@ -47,7 +47,7 @@ test("off to start with; once on, everything ticked but Camelot: Must See, and t
     expect(card.getByText(/^Malawi/)).toBeInTheDocument();
     expect(card.queryByText(/Merlin/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(saveBriefSettings).toHaveBeenCalledWith("admin-1", {
+    expect(saveBriefSettings).toHaveBeenCalledWith({
         enabled: true,
         sections: ["to_do", "monitoring", "medical", "baby_care", "deworming", "maintenance", "good_to_know"],
         hidden: ["monitoring/camelot"],

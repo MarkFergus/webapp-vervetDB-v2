@@ -1,9 +1,9 @@
 import { Document, Page, View, Text, Path, Svg, StyleSheet } from "@react-pdf/renderer";
 import qrcode from "qrcode-generator";
 import { REPORT_FONT } from "./pdfFonts";
-import { FULL_SIGN, HALF_SIGN, LINE, TEXT, emptyText, gaps } from "./introcageSigns";
+import { FULL_SIGN, HALF_SIGN, LINE, TEXT, TITLE_LINE, emptyText, gaps } from "./introcageSigns";
 
-// Introcage Signs: two 12 × 16 cm signs side by side on a landscape A4
+// Introcage Signs: two 12.5 × 17 cm signs side by side on a landscape A4
 // page, each in a thin border to cut along; a full sign (more than three
 // monkeys) on a portrait A4 page of its own. See introcageSigns.js. Each
 // has a QR code at the bottom right for its page on vervetDB.
@@ -28,7 +28,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontWeight: "bold",
-        lineHeight: LINE,
+        lineHeight: TITLE_LINE,
     },
     section: {
         fontStyle: "italic",
@@ -59,7 +59,8 @@ const styles = StyleSheet.create({
         borderTop: "0.75pt solid #999",
     },
     // The bottom: the caption and when it was made (so an old sign can be
-    // spotted) on the left, the QR code on the right
+    // spotted) on the left, the QR code on the right. (Black: grey this
+    // small prints faint)
     footer: {
         marginTop: "auto",
         flexDirection: "row",
@@ -69,11 +70,9 @@ const styles = StyleSheet.create({
     footerText: {
         flexShrink: 1,
         marginRight: 10,
-        color: "#555",
         lineHeight: LINE,
     },
     updated: {
-        color: "#777",
         lineHeight: LINE,
     },
 });

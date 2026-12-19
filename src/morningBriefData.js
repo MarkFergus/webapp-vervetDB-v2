@@ -102,14 +102,18 @@ export async function loadBriefSettings(userId) {
     return data ? { enabled: data.enabled, sections: data.sections, hidden: data.hidden_groups ?? [] } : null;
 }
 
-// Saves your own Morning Brief settings (added the first time)
-export async function saveBriefSettings(userId, settings) {
-    const { error } = await supabase.from("morning_brief_settings").upsert({
-        user_id: userId,
-        enabled: settings.enabled,
-        sections: settings.sections,
-        hidden_groups: settings.hidden,
-    });
+// Saves your own Morning Brief settings (added the first time). Whose they
+// are isn't sent: the database fills that in (you), and refuses a save that
+// sends it (an upsert sets every column sent, and user_id can't be changed).
+export async function saveBriefSettings(settings) {
+    const { error } = await supabase.from("morning_brief_settings").upsert(
+        {
+            enabled: settings.enabled,
+            sections: settings.sections,
+            hidden_groups: settings.hidden,
+        },
+        { onConflict: "user_id" }
+    );
     if (error) {
         console.error("Saving Morning Brief settings failed:", error);
         if (["42703", "42P01", "PGRST204", "PGRST205"].includes(error.code)) {

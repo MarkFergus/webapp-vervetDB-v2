@@ -129,7 +129,9 @@ describe("a sign", () => {
         expect(lineCount("Goliath", 30, 1000, true)).toBe(1);
         expect(lineCount("one two three four", 20, 60)).toBeGreaterThan(1);
         expect(lineCount("first\nsecond", 12, 1000)).toBe(2);
-        expect(HALF_SIGN.width).toBeCloseTo(340.2, 1);
+        // (12.5 × 17 cm, in points)
+        expect(HALF_SIGN.width).toBeCloseTo(354.3, 1);
+        expect(HALF_SIGN.height).toBeCloseTo(481.9, 1);
     });
 });
 
