@@ -21,6 +21,19 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.17.0",
+        date: "2026-12-20",
+        changes: [
+            "Added Next Deworming to Full Profiles",
+            "Improved the Interactive Map: new map with introcages, airlocks tappable",
+            "Improved Last Deworming: completed courses only",
+            "Improved Injuries / Conditions: latest date first",
+            "Improved Introcage Sign PDF: larger text and signs",
+            "Improved the Timeline: Right Now removed",
+            "Fixed saving Morning Brief settings",
+        ],
+    },
+    {
         version: "2.16.0",
         date: "2026-12-17",
         changes: [
