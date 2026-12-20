@@ -1,5 +1,5 @@
 // A monkey's Timeline (timelineRules.js)
-import { lastDeworming, rightNow, timelineMonths, weightChange, weightText } from "./timelineRules";
+import { lastDeworming, noDeworming, timelineMonths, weightChange, weightText } from "./timelineRules";
 
 const DAISY = { id: 7, name: "Daisy", troop: "Koko", introcage: "Koko A", enclosure: "Koko", arrivalDate: "2024-03-15", arrivalReason: "orphaned" };
 const entriesOf = (months) => months.flatMap((m) => m.entries);
@@ -122,7 +122,7 @@ describe("the story", () => {
         expect(entries.every((e) => e.filters.includes("milestones"))).toBe(true);
     });
 
-    test("sightings (sessions, Mark As Seen) aren't in the story: Right Now's Last Seen has them", () => {
+    test("sightings (sessions, Mark As Seen) aren't in the story: the Full Profile's Last Seen has them", () => {
         const session = (date, seen) => ({ date, sightings: [{ monkeyId: 7, seen }] });
         const entries = entriesOf(
             timelineMonths({ ...DAISY, arrivalDate: null }, {
@@ -165,58 +165,42 @@ describe("where they were taken on arrival", () => {
     });
 });
 
-describe("Right Now", () => {
-    const labels = (rows) => Object.fromEntries(rows.map((r) => [r.label, r.text]));
-
-    test("the latest of each, and an injury overdue an update in red", () => {
-        const rows = rightNow(
-            { ...DAISY, introcage: null },
-            {
-                records: [
-                    { category: "deworming", date: "2026-10-19", details: "6-Month - 1/4 tab Albendazole, once a day for 3 days" },
-                    { category: "deworming", date: "2026-04-01", details: "6-Month - 1/2 tab Milbeworm, one dose only" },
-                ],
-                injuries: [{ id: 1, date: "2026-10-01", description: "Cut", healedOn: null, updates: [] }],
-                weights: [{ date: "2026-10-05", value: 900 }, { date: "2026-11-02", value: 2140 }],
-                sessions: [{ date: "2026-11-03", sightings: [{ monkeyId: 7, seen: true }] }],
-                next: { date: "2026-11-07", words: "Koko Troop 3-Month" },
-            },
-            "2026-11-06"
-        );
-        const seen = labels(rows);
-        expect(seen["Last Seen"]).toMatch(/^Tue 3 Nov.*, during monitoring$/);
-        expect(seen["Where"]).toBe("Koko Troop");
-        expect(seen["Latest Weight"]).toMatch(/^2\.14 kg, Mon 2 Nov/);
-        expect(seen["Last Deworming"]).toMatch(/^Albendazole, Mon 19 Oct/);
-        expect(seen["Next Deworming"]).toMatch(/^Sat 7 Nov.*, Koko Troop 3-Month$/);
-        expect(rows.map((r) => r.label).indexOf("Last Deworming")).toBe(rows.map((r) => r.label).indexOf("Next Deworming") - 1);
-        expect(rows.find((r) => r.label === "Current Injury")).toMatchObject({ text: "Cut, update needed", alert: true });
-    });
-
-    test("Next Deworming: under 3 none due, from 3 (or age unknown) the Schedule's", () => {
-        const next = { date: "2026-11-07", words: "Koko Troop 3-Month" };
-        const nextFor = (year) => labels(rightNow({ ...DAISY, year }, { next }, "2026-11-06"))["Next Deworming"];
-        expect(nextFor(2024)).toBe("None due until 3 yrs old"); // 2 this season
-        expect(nextFor(2026)).toBe("None due until 3 yrs old");
-        expect(nextFor(2023)).toMatch(/^Sat 7 Nov.*, Koko Troop 3-Month$/); // 3 this season
-        expect(nextFor(null)).toMatch(/^Sat 7 Nov/);
-        expect(labels(rightNow({ ...DAISY, year: 2024 }, {}, "2026-11-06"))["Next Deworming"]).toBe("None due until 3 yrs old");
-    });
-
-    test("in an introcage: seen every day, as everywhere else", () => {
-        expect(labels(rightNow(DAISY, {}, "2026-11-06"))["Last Seen"]).toMatch(/^Fri 6 Nov/);
-    });
-
-    test("nothing known: says so, and no empty rows", () => {
-        const seen = labels(rightNow({ ...DAISY, inSickbay: true }, {}, "2026-11-06"));
-        expect(seen["Where"]).toBe("Sickbay");
-        expect(seen["Last Deworming"]).toBe("None on record");
-        expect(seen["Latest Weight"]).toBeUndefined();
-        expect(seen["Next Deworming"]).toBeUndefined();
-    });
-
+describe("Last Deworming", () => {
     test("a dewormer we don't know: the record's own words", () => {
         expect(lastDeworming([{ category: "deworming", date: "2026-01-01", details: "Something else" }]).dewormer).toBe("Something else");
         expect(lastDeworming([])).toBeNull();
+    });
+
+    test("Last Deworming: completed courses only (Panacur: its 3 days; one dose of the others)", () => {
+        const on = (date, details) => ({ category: "deworming", date, details });
+        const finished = (details) => lastDeworming([on("2026-10-01", details)])?.dewormer ?? null;
+        // Panacur
+        expect(finished("3-Month F/U - 1/2 tsp Panacur, once a day for 3 days")).toBe("Panacur");
+        expect(finished("6-Month - 1/2 tsp Panacur, once a day for 3 days (Day 2–4, missed dose on Day 1)")).toBe("Panacur");
+        expect(finished("6-Month - 1/2 tsp Panacur, took one dose on Day 1 only")).toBeNull();
+        expect(finished("6-Month - 1/2 tsp Panacur, took full doses on Day 1 and 2; 3/4 dose on Day 3")).toBeNull();
+        expect(finished("6-Month - 1/2 tsp Panacur, took full doses on Day 1, 2 and 4")).toBeNull();
+        expect(finished("Special - 1/2 tsp Panacur, one dose only. Needs 3 days next time")).toBeNull();
+        expect(finished("6-Month - Accidental dose: 1/2 tsp Panacur on Day 1")).toBeNull();
+        // One dose of the others
+        expect(finished("6-Month F/U - 1/4 tab Albendazole, took one dose on Day 2 only")).toBe("Albendazole");
+        expect(finished("6-Month - 0.3 ml Pyrantel, took full doses on Day 1 and 2")).toBe("Pyrantel");
+        expect(finished("6-Month - 1/4 tab Albendazole, not taken; 1/2 dose on Day 1")).toBeNull();
+        // A change of dewormer: the last one finished
+        expect(finished("6-Month - 1/2 tsp Panacur on Day 1, missed Day 2, then 1/2 tab Milbeworm on Day 3")).toBe("Milbeworm");
+        expect(finished("6-Month - 1/2 tab Milbeworm on Day 1, then 1/2 tsp Panacur on Day 2")).toBe("Milbeworm");
+        expect(finished("6-Month - 1/2 tsp Panacur on Day 1, 2 and 3, then 1/2 tab Milbeworm on Day 4")).toBe("Milbeworm");
+        expect(finished("6-Month - 1/2 tab Milbeworm on Day 1, then 1/2 tsp Panacur on Day 2, 3 and 4")).toBe("Panacur");
+        // (another dewormer in the notes)
+        expect(finished("Special - 1/2 tsp Panacur, once a day for 3 days. Milbeworm next time")).toBe("Panacur");
+
+        // An unfinished one: the completed one before it
+        const unfinished = on("2026-11-01", "3-Month - 1/2 tsp Panacur, took one dose on Day 1 only");
+        expect(lastDeworming([unfinished, on("2026-08-01", "6-Month - 1/4 tab Albendazole, took one dose on Day 1 only")])).toEqual({
+            dewormer: "Albendazole",
+            date: "2026-08-01",
+        });
+        expect(noDeworming([unfinished])).toBe("None completed");
+        expect(noDeworming([])).toBe("None on record");
     });
 });

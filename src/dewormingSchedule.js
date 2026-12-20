@@ -89,7 +89,7 @@ export function readTitle(title, groups) {
 }
 
 // "2026-11-02" plus days, or months → "2026-11-16"
-function addTo(date, { days = 0, months = 0 }) {
+export function addTo(date, { days = 0, months = 0 }) {
     const [y, m, d] = date.split("-").map(Number);
     const day = new Date(Date.UTC(y, m - 1 + months, d + days));
     return day.toISOString().slice(0, 10);
@@ -98,7 +98,7 @@ function addTo(date, { days = 0, months = 0 }) {
 // A F/U is due 14 days after its main deworming's last day; the next main
 // 3 months after the last one started
 const FOLLOW_UP_DAYS = 14;
-const MAIN_MONTHS = 3;
+export const MAIN_MONTHS = 3;
 
 // A whole title, its parts on "+" or "," each with their own session
 // ("Global 3m + James 3m F/U deworming", "Gismo 3m, Royal 6m deworming") → [{ groupKeys, session }], or null if any

@@ -1,10 +1,7 @@
 // A monkey's Timeline (MonkeyTimeline.jsx): everything on record about them as
-// one story, newest first, by month, and how they are right now.
-import { DEWORMERS, isAdult } from "./dewormingRules";
+// one story, newest first, by month; and their last deworming.
+import { DEWORMERS } from "./dewormingRules";
 import { INTEGRATION_KINDS } from "./integrations";
-import { updateNeeded } from "./injuryRules";
-import { seenDaily, sightingRecord } from "./monitoringRules";
-import { fullName, placeLabel } from "./places";
 import { ARRIVAL_REASONS } from "./arrival";
 import { isPlaceholderPhoto } from "./photoPaths";
 import { parseMicrochip } from "./chipRules";
@@ -33,14 +30,42 @@ export const weightText = (grams) =>
 // "+85 g", "−1.20 kg", "±0 g"
 export const weightChange = (grams) => `${grams > 0 ? "+" : grams < 0 ? "−" : "±"}${weightText(grams)}`;
 
-// Their latest Deworming record → { dewormer, date }, or null. (The dewormer's
-// name if it's one we know, else the record's own words)
-export function lastDeworming(records) {
-    const latest = records.filter((r) => r.category === "deworming").sort((a, b) => b.date.localeCompare(a.date))[0];
-    if (!latest) return null;
-    const known = DEWORMERS.find((d) => latest.details.includes(d.name));
-    return { dewormer: known?.name ?? latest.details, date: latest.date };
+// Whether Panacur's part of a record is a whole course: 3 days in a row, as
+// recordText words it ("once a day for 3 days", or, before a change of
+// dewormer, "on Day 1, 2 and 3"), or typed in ("x 3 days")
+const PANACUR_DONE = /\b(3|three)( consecutive)? days\b|\bDay (1, 2(,| and) 3|2, 3 and 4)\b/i;
+
+// The dewormer a Deworming record finished a course of: its name if it's one
+// we know, else the record's own words; null if none was finished. Panacur
+// needs its 3 days; one dose of any other counts. After a change of dewormer
+// ("Panacur on Day 1, then … Milbeworm on Day 2"): the last one finished.
+function finishedDewormer(details) {
+    // (without the notes or part doses after it, which can name another)
+    const course = details.split(/\. |; /)[0];
+    if (/, not taken$/.test(course)) return null;
+    const found = DEWORMERS.map(({ name }) => ({ name, at: course.toLowerCase().indexOf(name.toLowerCase()) }))
+        .filter((d) => d.at >= 0)
+        .sort((a, b) => a.at - b.at);
+    if (!found.length) return details;
+    const finished = found.filter(
+        ({ name, at }, i) => name !== "Panacur" || PANACUR_DONE.test(course.slice(at, found[i + 1]?.at))
+    );
+    return finished.at(-1)?.name ?? null;
 }
+
+// Their latest completed deworming → { dewormer, date }, or null
+export function lastDeworming(records) {
+    return (
+        records
+            .filter((r) => r.category === "deworming")
+            .sort((a, b) => b.date.localeCompare(a.date))
+            .map((r) => ({ dewormer: finishedDewormer(r.details), date: r.date }))
+            .find((r) => r.dewormer) ?? null
+    );
+}
+// What to say when there isn't one
+export const noDeworming = (records) =>
+    records.some((r) => r.category === "deworming") ? "None completed" : "None on record";
 
 const titleWords = (word) => word.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 // "Moved from A to B: why" → { words: "A to B", why }
@@ -209,7 +234,7 @@ function arrivalEntry(monkey, weights, enclosures) {
 }
 
 // The story, newest first: [{ key, title ("October 2026"), entries }]
-// (sightings aren't in it: Right Now's Last Seen says when they were last seen)
+// (sightings aren't in it: the Full Profile's Last Seen says when)
 //   data: { records, injuries, conditions, integrations, weights, enclosures }
 export function timelineMonths(monkey, { records = [], injuries = [], conditions = [], integrations = [], weights = [], enclosures = [] }) {
     const arrival = arrivalEntry(monkey, weights, enclosures);
@@ -232,38 +257,4 @@ export function timelineMonths(monkey, { records = [], injuries = [], conditions
         months.at(-1).entries.push(entry);
     }
     return months;
-}
-
-// Right Now: [{ label, text, alert? }], only what's known. next: their next
-// deworming ({ date, session words }) or null
-export function rightNow(monkey, { records = [], injuries = [], weights = [], sessions = [], spots = [], lastMove = null, next = null }, today) {
-    const rows = [];
-    const newestFirst = [...sessions]
-        .filter((s) => s.sightings.some((x) => x.monkeyId === monkey.id))
-        .sort((a, b) => b.date.localeCompare(a.date));
-    const daily = seenDaily(monkey);
-    const { lastSeen, spot } = sightingRecord(newestFirst, monkey.id, spots, { daily, back: lastMove, today });
-    const duringMonitoring = !daily && !spot && newestFirst.some((s) => s.date === lastSeen);
-    rows.push({
-        label: "Last Seen",
-        text: lastSeen ? `${dayWords(lastSeen)}${duringMonitoring ? ", during monitoring" : ""}` : "Not seen during monitoring yet",
-    });
-    const where = monkey.inSickbay ? "Sickbay" : monkey.stay?.introcage ? fullName(monkey.stay.introcage) : placeLabel(monkey);
-    rows.push({ label: "Where", text: where });
-    for (const injury of injuries.filter((i) => !i.healedOn)) {
-        const due = updateNeeded(injury, today);
-        rows.push({
-            label: "Current Injury",
-            text: `${injury.description}${due ? ", update needed" : ""}`,
-            alert: due,
-        });
-    }
-    const latest = [...weights].sort((a, b) => b.date.localeCompare(a.date))[0];
-    if (latest) rows.push({ label: "Latest Weight", text: `${weightText(latest.value)}, ${dayWords(latest.date)}` });
-    const last = lastDeworming(records);
-    rows.push({ label: "Last Deworming", text: last ? `${last.dewormer}, ${dayWords(last.date)}` : "None on record" });
-    // (dewormed from 3 years old; age unknown: counted as an adult, as on the sheets)
-    if (!isAdult(monkey, new Date(`${today}T00:00:00`))) rows.push({ label: "Next Deworming", text: "None due until 3 yrs old" });
-    else if (next) rows.push({ label: "Next Deworming", text: `${dayWords(next.date)}, ${next.words}` });
-    return rows;
 }

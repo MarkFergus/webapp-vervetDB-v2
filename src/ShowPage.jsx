@@ -1140,7 +1140,7 @@ function ShowPage({
                 // (nothing while checking who's signed in, or leaving)
                 pageLocked ? null : isTimelineRoute(route) ? (
                     <Suspense fallback={<p className="ShowPage-loading">Loading…</p>}>
-                        <MonkeyTimeline monkey={pageMonkey} monkeys={monkeys} enclosures={enclosures} inert={isAnyModalOpen} />
+                        <MonkeyTimeline monkey={pageMonkey} enclosures={enclosures} inert={isAnyModalOpen} />
                     </Suspense>
                 ) : (
                     <MonkeyPage
@@ -1154,6 +1154,8 @@ function ShowPage({
                         onOpenCard={(m) => openModal(m, [m])}
                         inert={isAnyModalOpen}
                         places={recordPlaces}
+                        monkeys={monkeys}
+                        enclosures={enclosures}
                         onChipChanged={handleChipChanged}
                         recordsVersion={chipRecords}
                     />

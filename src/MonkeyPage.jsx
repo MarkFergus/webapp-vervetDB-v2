@@ -8,12 +8,13 @@ import {
     saveVasectomy,
     saveVetVisit,
 } from "./monkeyData";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
     IconAlertTriangle,
     IconArchive,
     IconBinoculars,
     IconCalendar,
+    IconCalendarDue,
     IconCalendarEvent,
     IconClipboardList,
     IconCpu,
@@ -43,7 +44,9 @@ import {
 import { BackLink, DetailRow, Fold, PhotoSlides, SectionNav, inPairs, jumpId } from "./EnclosuresPage";
 import { useIntegration } from "./IntegrationReports";
 import { useInjuries } from "./Injuries";
-import { addCondition, addWeight, deleteCondition, saveCondition } from "./monkeyData";
+import { addCondition, addWeight, deleteCondition, loadDewormingCalendar, loadDewormingSheets, saveCondition } from "./monkeyData";
+import { nextDeworming } from "./nextDeworming";
+import { dayText as dayKey } from "./babyRecords";
 import { IntegrationRecords, RecordList, otherRows, useConditions, useRecords, useWeights } from "./MonkeyRecords";
 import useArrivalInfo from "./useArrivalInfo";
 import { ageFromBirthDate, ageInYears } from "./ages";
@@ -58,7 +61,7 @@ import StatusUpdate from "./StatusUpdate";
 import useMonitoring from "./useMonitoring";
 import { LastSeen, useMissing } from "./MarkSeen";
 import { isNewArrival } from "./enclosures";
-import { lastDeworming, weightText } from "./timelineRules";
+import { lastDeworming, noDeworming, weightText } from "./timelineRules";
 import "./EnclosuresPage.css";
 import "./MonkeyPage.css";
 
@@ -157,13 +160,14 @@ function Tabs({ tab, onTab, counts = {} }) {
 
 // staff: { canSee, canAdd, userId, isAdmin } (staff, with the database
 //   live), or null: Rehabilitation and Medical are staff only
+// monkeys, enclosures: everyone, and where they live (for Next Deworming)
 // onEdit(monkey): editors only (the Edit button)
 // onOpenCard(monkey): View Card, its pop-up
 // An archived monkey (the Monkey Archive, admins: AdminPage.jsx): back to
 // the archive (back: { href, label, onClick? }), a banner with its status, and
 // Status Update (onStatusUpdate(monkey, { status, date, details }), async;
 // statusChoices: the statuses it can change to)
-function MonkeyPage({ monkey, staff, onEdit, onOpenCard, inert, back, onStatusUpdate, statusChoices, places = [], timelineHref = null, onChipChanged, recordsVersion = 0 }) {
+function MonkeyPage({ monkey, staff, onEdit, onOpenCard, inert, back, onStatusUpdate, statusChoices, places = [], monkeys = null, enclosures = null, timelineHref = null, onChipChanged, recordsVersion = 0 }) {
     // (a new page starts at the top)
     useEffect(() => {
         window.scrollTo?.(0, 0);
@@ -192,7 +196,48 @@ function MonkeyPage({ monkey, staff, onEdit, onOpenCard, inert, back, onStatusUp
             onStatusUpdate={onStatusUpdate}
             statusChoices={statusChoices}
             places={places}
+            monkeys={monkeys}
+            enclosures={enclosures}
         />
+    );
+}
+
+// Their next deworming (staff; not once they're archived), from the Schedule
+// and the lists → null while loading, "failed", or { next } (nextDeworming's)
+function useNextDeworming(monkey, monkeys, enclosures, enabled) {
+    const [loaded, setLoaded] = useState(null);
+    useEffect(() => {
+        if (!enabled) return undefined;
+        let cancelled = false;
+        Promise.all([loadDewormingCalendar(), loadDewormingSheets()])
+            .then(([calendar, sheets]) => !cancelled && setLoaded({ events: calendar?.events ?? [], sheets }))
+            .catch(() => !cancelled && setLoaded("failed"));
+        return () => {
+            cancelled = true;
+        };
+    }, [enabled]);
+    return useMemo(() => {
+        if (!enabled || !loaded || loaded === "failed") return loaded;
+        return { next: nextDeworming(monkey, { monkeys, enclosures, ...loaded, today: dayKey(new Date()) }) };
+    }, [enabled, loaded, monkey, monkeys, enclosures]);
+}
+
+// "6-Month · 7th Nov 2026", with "(est.)" when there's no date set yet, or
+// "(overdue)"
+function NextDeworming({ found }) {
+    if (!found) return "Loading…";
+    if (found === "failed") return "Couldn't load";
+    const { next } = found;
+    if (!next) return "Not scheduled yet";
+    if (next.tooYoung) return "None due until 3 yrs old";
+    return (
+        <>
+            {next.words}{" "}
+            <span className="MonkeyPage-monitoringDate">
+                · {dayText(next.date)}
+                {next.late ? " (overdue)" : next.estimated ? " (est.)" : ""}
+            </span>
+        </>
     );
 }
 
@@ -214,7 +259,7 @@ function StatusBanner({ monkey }) {
     );
 }
 
-function MonkeyRecord({ monkey, staff, onEdit, onOpenCard, inert, back, onStatusUpdate, statusChoices = [], places, timelineHref, onChipChanged, recordsVersion }) {
+function MonkeyRecord({ monkey, staff, onEdit, onOpenCard, inert, back, onStatusUpdate, statusChoices = [], places, monkeys, enclosures, timelineHref, onChipChanged, recordsVersion }) {
     const isStaff = Boolean(staff?.canSee);
     const integration = useIntegration(monkey.id, staff);
     const injuries = useInjuries(monkey.id, staff);
@@ -317,11 +362,24 @@ function MonkeyRecord({ monkey, staff, onEdit, onOpenCard, inert, back, onStatus
         ...(integration.available && { integration: integration.entries.length }),
     };
 
-    // Medical Info: its medical facts, side by side (boys: Vasectomised?,
-    // once the database has it: vet-visits.sql; staff: the last deworming
-    // and weight); the part shows once there's one
+    // Medical Info: its medical facts (boys: Vasectomised?, once the
+    // database has it: vet-visits.sql; staff: the last completed deworming,
+    // the next, and the last weight); the part shows once there's one
+    const showNext = isStaff && !archived && Boolean(monkeys?.length && enclosures?.length);
+    const nextDewormed = useNextDeworming(monkey, monkeys, enclosures, showNext);
     const lastDewormed = lastDeworming(records.entries);
     const lastWeight = weights.at(-1) ?? null;
+    const weightRow = {
+        icon: IconScale,
+        label: "Last Weight",
+        value: lastWeight ? (
+            <>
+                {weightText(lastWeight.value)} <span className="MonkeyPage-monitoringDate">· {dayText(lastWeight.date)}</span>
+            </>
+        ) : (
+            "None on record"
+        ),
+    };
     const medicalRows = inPairs([
         ...(monkey.vasectomised !== undefined && monkey.sex === "male"
             ? [{ icon: IconGenderMale, label: "Vasectomised?", value: monkey.vasectomised || vasectomyAdded ? "Yes" : "No" }]
@@ -336,26 +394,13 @@ function MonkeyRecord({ monkey, staff, onEdit, onOpenCard, inert, back, onStatus
                               {lastDewormed.dewormer} <span className="MonkeyPage-monitoringDate">· {dayText(lastDewormed.date)}</span>
                           </>
                       ) : (
-                          "None on record"
+                          noDeworming(records.entries)
                       ),
                   },
               ]
             : []),
-        ...(isStaff
-            ? [
-                  {
-                      icon: IconScale,
-                      label: "Last Weight",
-                      value: lastWeight ? (
-                          <>
-                              {weightText(lastWeight.value)} <span className="MonkeyPage-monitoringDate">· {dayText(lastWeight.date)}</span>
-                          </>
-                      ) : (
-                          "None on record"
-                      ),
-                  },
-              ]
-            : []),
+        ...(showNext ? [{ icon: IconCalendarDue, label: "Next Deworming", value: <NextDeworming found={nextDewormed} /> }] : []),
+        ...(isStaff ? [weightRow] : []),
     ]);
 
     // In the page's order (Profile: the top of the page); Records: one

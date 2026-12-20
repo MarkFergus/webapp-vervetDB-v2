@@ -4,7 +4,7 @@ import ShowPage from "./ShowPage";
 import MonkeyPage from "./MonkeyPage";
 import { RecordList, movementPlaces, movementText, otherRows, parseMovement, useRecords } from "./MonkeyRecords";
 import monkeysArr from "./testMonkeys";
-import { addRecord, loadMonkeyWeights, loadRecords } from "./monkeyData";
+import { addRecord, loadDewormingCalendar, loadDewormingSheets, loadMonkeyWeights, loadRecords } from "./monkeyData";
 import { STAFF } from "./testStaff";
 import { isMonkeyPageRoute, monkeyFromPageRoute, monkeyHash, monkeyPageHash } from "./monkeyLink";
 
@@ -16,8 +16,12 @@ vi.mock("./monkeyData", async (importOriginal) => ({
     loadRecords: vi.fn(),
     addRecord: vi.fn(),
     loadMonkeyWeights: vi.fn(),
+    loadDewormingCalendar: vi.fn(),
+    loadDewormingSheets: vi.fn(),
 }));
 beforeEach(() => {
+    loadDewormingCalendar.mockResolvedValue({ events: [], sync: null });
+    loadDewormingSheets.mockResolvedValue([]);
     loadRecords.mockResolvedValue([]);
     loadMonkeyWeights.mockResolvedValue([]);
 });
@@ -139,6 +143,32 @@ test("Medical Info (staff): the last deworming and weight, side by side; none ye
     render(<MonkeyPage monkey={nita} staff={staff} />);
     await waitFor(() => expect(screen.getByText("Last Weight").closest("div")).toHaveTextContent("None on record"));
     expect(screen.getByText("Last Deworming").closest("div")).toHaveTextContent("None on record");
+});
+
+test("Medical Info (staff): the next deworming after the last; not for an archived monkey", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 20, 9, 0));
+    const staff = { canSee: true, canAdd: false, userId: "staff-1", isAdmin: false };
+    const boy = { ...aroha, id: 7, vasectomised: false, troop: "Gismo", enclosure: "Gismo", introcage: null, year: 2016 };
+    const place = { id: 4, name: "Gismo", type: "troop", parentId: null, section: "Top", sortOrder: 1 };
+    loadDewormingCalendar.mockResolvedValue({ events: [{ uid: "1", title: "Gismo 6m deworming", startsOn: "2027-01-11" }], sync: null });
+    const page = (monkey) => <MonkeyPage monkey={monkey} staff={staff} monkeys={[monkey]} enclosures={[place]} />;
+    const { unmount } = render(page(boy));
+    const row = screen.getByText("Next Deworming").closest("div");
+    await waitFor(() => expect(row).toHaveTextContent("6-Month · 11th Jan 2027"));
+    const labels = [...row.parentNode.querySelectorAll("dt")].map((dt) => dt.textContent);
+    expect(labels).toEqual(["Vasectomised?", "Last Deworming", "Next Deworming", "Last Weight"]);
+    unmount();
+
+    loadDewormingSheets.mockRejectedValue(new Error("No signal"));
+    const failed = render(page(boy));
+    await waitFor(() => expect(screen.getByText("Next Deworming").closest("div")).toHaveTextContent("Couldn't load"));
+    failed.unmount();
+
+    render(page({ ...boy, status: "deceased" }));
+    expect(await screen.findByText("Last Deworming")).toBeInTheDocument();
+    expect(screen.queryByText("Next Deworming")).toBeNull();
+    vi.useRealTimers();
 });
 
 test("Medical Info: a boy's Vasectomised? (not in the Profile facts); none for girls", () => {

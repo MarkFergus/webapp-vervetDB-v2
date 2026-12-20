@@ -2818,26 +2818,6 @@ export async function loadMonkeySightings(monkeyId) {
     return { sessions, spots };
 }
 
-// Everything for a monkey's Timeline that isn't loaded elsewhere: every session
-// they were on the checklist for, as sessions with just their sighting
-export async function loadTimelineSessions(monkeyId) {
-    const { data, error } = await fetchAll(() =>
-        supabase
-            .from("monitoring_sightings")
-            .select("seen, session_id, monitoring_sessions!inner (id, session_date, status)")
-            .eq("monkey_id", monkeyId)
-            .eq("monitoring_sessions.status", "finished")
-            .order("session_id")
-    );
-    if (error) throw sessionProblem(error);
-    return data.map((r) => ({
-        id: r.monitoring_sessions.id,
-        date: r.monitoring_sessions.session_date,
-        status: "finished",
-        sightings: [{ monkeyId, seen: r.seen }],
-    }));
-}
-
 // A monkey's integrations, past and present, for their Timeline
 export async function loadMonkeyIntegrations(monkeyId) {
     const load = (columns) => supabase.from("integrations").select(columns).eq("monkey_id", monkeyId).order("started_on");
@@ -3300,16 +3280,16 @@ export function sheetsSince(today = new Date()) {
 }
 
 // The deworming sheets, newest first: the last 15 months' and any not
-// approved yet (all: every one, for a monkey's Timeline). Throws a message to
-// show. (Before deworming-results.sql has run: the sheets without their
-// results.)
-export async function loadDewormingSheets({ all = false } = {}) {
-    const load = (columns) => {
-        const query = supabase.from("deworming_sheets").select(columns);
-        return (all ? query : query.or(`start_date.gte.${sheetsSince()},status.neq.approved`))
+// approved yet. Throws a message to show. (Before deworming-results.sql has
+// run: the sheets without their results.)
+export async function loadDewormingSheets() {
+    const load = (columns) =>
+        supabase
+            .from("deworming_sheets")
+            .select(columns)
+            .or(`start_date.gte.${sheetsSince()},status.neq.approved`)
             .order("start_date", { ascending: false })
             .order("id", { ascending: false });
-    };
     let { data, error } = await load(`${SHEET_COLUMNS}, different_schedule, day_staff, ${resultColumns(ADDED_COLUMNS)}`);
     if (isOlderDatabase(error)) ({ data, error } = await load(`${SHEET_COLUMNS}, different_schedule, ${resultColumns(ADDED_COLUMNS)}`));
     if (isOlderDatabase(error)) ({ data, error } = await load(`${SHEET_COLUMNS}, ${resultColumns(ADDED_COLUMNS)}`));

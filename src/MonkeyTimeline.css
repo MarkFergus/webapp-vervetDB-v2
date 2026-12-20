@@ -25,33 +25,6 @@
     color: var(--text-3);
 }
 
-.Timeline-now {
-    padding: 12px 14px;
-    background-color: var(--surface-1);
-    border-radius: 12px;
-}
-
-.Timeline-now h2 {
-    margin: 0 0 6px;
-    font-size: 12px;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    color: var(--text-2);
-}
-
-.Timeline-now p {
-    margin: 4px 0 0;
-}
-
-.Timeline-now b {
-    color: var(--text-2);
-}
-
-.Timeline-now .is-alert,
-.Timeline-now .is-alert b {
-    color: var(--danger);
-}
-
 /* (stays at the top, under the site's bar, while scrolling) */
 .Timeline-filters {
     position: sticky;
