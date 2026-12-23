@@ -21,6 +21,18 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.17.1",
+        date: "2026-12-23",
+        changes: [
+            "Improved access: maintenance, milk and weights are for staff accounts only",
+            "Improved deleting vet visits and vasectomies: a message if it isn't allowed",
+            "Fixed editors adding microchips",
+            "Fixed Move to Sickbay for Bandits with long details",
+            "Fixed saving the staff for each day in deworming results",
+            "Fixed Weekly Baby Reports missing from the Weekly Report",
+        ],
+    },
+    {
         version: "2.17.0",
         date: "2026-12-20",
         changes: [
