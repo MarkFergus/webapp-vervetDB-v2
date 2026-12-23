@@ -344,12 +344,14 @@ describe("editing an enclosure", () => {
         expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     });
 
-    test("not signed in: no Edit, and no Log Job", async () => {
-        const { user } = setup({ signedIn: false });
+    test("not signed in: no Maintenance at all (nor asked for), and no Log Job", async () => {
+        setup({ signedIn: false });
         await screen.findByRole("heading", { level: 1, name: "Robert" });
-        await openMaintenance(user);
         await screen.findByText("Section");
+        expect(screen.queryByRole("heading", { level: 2, name: "Maintenance" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Maintenance" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Log Job" })).toBeNull();
+        expect(supabase.from).not.toHaveBeenCalledWith("maintenance");
     });
 
     test("not signed in, or before the database has enclosures: no Edit", async () => {
@@ -369,15 +371,16 @@ describe("editing an enclosure", () => {
 
 describe("the maintenance log", () => {
     test("entries newest first: the date, what was done, and who logged it", async () => {
-        const { user } = setup({ signedIn: false });
+        // (a limited account: reads it, doesn't add to it)
+        const { user } = setup({ role: "limited", admin: false });
         await openMaintenance(user);
-        const entries = await screen.findAllByRole("listitem");
+        const log = (await screen.findByText("Cleared the drain")).closest("ol");
+        const entries = within(log).getAllByRole("listitem");
         expect(entries.map((e) => e.textContent)).toEqual([
             // (its Maintenance Type under the date)
             "1 Oct 2026RepairFixed the gate latchLogged by mark",
             "12 Sept 2026Cleared the drainLogged by sam",
         ]);
-        // Visitors can read it, not add to it
         expect(screen.queryByRole("button", { name: "Log Job" })).toBeNull();
     });
 

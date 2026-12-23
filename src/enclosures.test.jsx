@@ -168,10 +168,10 @@ describe("an enclosure's record", () => {
         expect(c1).toHaveAttribute("href", enclosureHash(HB_C1));
         expect(c1).toHaveTextContent("Aroha");
         expect(screen.getByRole("link", { name: /^Holt & Barrington A/ })).toHaveTextContent("Empty");
-        // Introcages, the monkeys, the map, photos, then Maintenance last (all open)
-        expect(screen.getByText(/maintenance log will show here once vervetDB is online/)).toBeInTheDocument();
+        // Introcages, the monkeys, the map, then photos (all open; Maintenance
+        // is for staff: enclosureEditing.test.jsx)
         const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-        expect(headings.map((h) => h.replace(/\d+$/, ""))).toEqual(["About", "Introcages", "Monkeys", "Map", "Photos", "Maintenance"]);
+        expect(headings.map((h) => h.replace(/\d+$/, ""))).toEqual(["About", "Introcages", "Monkeys", "Map", "Photos"]);
         // No photo at the top: its own photos have their own part
         expect(screen.getByText("No photos yet.")).toBeInTheDocument();
         // (nothing written, and not an editor: no description or features)
@@ -221,11 +221,11 @@ describe("an enclosure's record", () => {
         expect(popUp).not.toHaveTextContent("troop");
     });
 
-    test("the row of icons: About (the top), Introcages, Monkeys, Map, Photos, Maintenance; opening a folded list", async () => {
+    test("the row of icons: About (the top), Introcages, Monkeys, Map, Photos (visitors: no Maintenance); opening a folded list", async () => {
         const { user } = showPage(`enclosure/${HB.id}`);
         const jumps = within(screen.getByRole("navigation", { name: "On this page" }));
         const labels = jumps.getAllByRole("button").map((b) => b.textContent);
-        expect(labels).toEqual(["About", "Introcages", "Monkeys", "Map", "Photos", "Maintenance"]);
+        expect(labels).toEqual(["About", "Introcages", "Monkeys", "Map", "Photos"]);
         // (each one's name is its tooltip too: phones show the icons only)
         expect(jumps.getAllByRole("button").map((b) => b.title)).toEqual(labels);
         const toggle = document.querySelector('.Enclosures-toggle[aria-controls="Enclosures-monkeys"]');
@@ -245,12 +245,12 @@ describe("an enclosure's record", () => {
         toTop.mockRestore();
     });
 
-    test("an introcage: icons About, Monkeys, Map, Photos, Maintenance; Maintenance at the bottom", () => {
+    test("an introcage: icons About, Monkeys, Map, Photos; no Maintenance for visitors", () => {
         showPage(`enclosure/${HB_C1.id}`);
         const jumps = within(screen.getByRole("navigation", { name: "On this page" }));
-        expect(jumps.getAllByRole("button").map((b) => b.textContent)).toEqual(["About", "Monkeys", "Map", "Photos", "Maintenance"]);
+        expect(jumps.getAllByRole("button").map((b) => b.textContent)).toEqual(["About", "Monkeys", "Map", "Photos"]);
         const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-        expect(headings.slice(-4)).toEqual(["Monkeys1", "Map", "Photos", "Maintenance"]);
+        expect(headings.slice(-3)).toEqual(["Monkeys1", "Map", "Photos"]);
     });
 
     test("an enclosure that's gone: a message and a way back", () => {

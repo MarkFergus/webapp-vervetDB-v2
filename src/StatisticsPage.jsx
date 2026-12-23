@@ -577,12 +577,13 @@ const NO_BABY_RECORDS = { feeds: [], weights: [] };
 //   babies: the monkeys in Baby Care
 //   records: { feeds: [{ monkeyId, date, ml }], weights: [{ monkeyId,
 //   date, grams }] } (empty until they're recorded)
-export function BabyCareStats({ babies, monkeys = babies, records: given }) {
+//   staff: signed in with a role; visitors get no milk or weights
+export function BabyCareStats({ babies, monkeys = babies, records: given, staff = false }) {
     // The records: given (tests), or loaded from the database (milk totals
     // and weights, entered on the Records page: baby-care-records.sql)
     const [loaded, setLoaded] = useState(NO_BABY_RECORDS);
     useEffect(() => {
-        if (given) return undefined;
+        if (given || !staff) return undefined;
         let cancelled = false;
         // (either not there yet, or offline: its chart says so)
         Promise.allSettled([loadMilkTotals(), loadWeights()]).then(([feeds, weights]) => {
@@ -595,7 +596,7 @@ export function BabyCareStats({ babies, monkeys = babies, records: given }) {
         return () => {
             cancelled = true;
         };
-    }, [given]);
+    }, [given, staff]);
     const records = given ?? loaded;
     // (their ages now: only babies still here; everything else counts the
     // whole season's, those who've left too)
@@ -621,9 +622,11 @@ export function BabyCareStats({ babies, monkeys = babies, records: given }) {
         },
         { label: "Youngest baby", ...ageTile(youngest) },
         { label: "Oldest baby", ...ageTile(oldest) },
-        { label: "Total milk drank", value: allMilk ? milkAmount(allMilk) : "–", sub: allMilk ? "this season" : "no milk records yet" },
+        // (the rest: staff only)
+        { label: "Total milk drank", staffOnly: true, value: allMilk ? milkAmount(allMilk) : "–", sub: allMilk ? "this season" : "no milk records yet" },
         {
             label: "Highest milk total",
+            staffOnly: true,
             trophy: true,
             ...(mostMilk
                 ? { value: `${mostMilk.ml.toLocaleString("en-GB")} ml`, who: mostMilk.baby.name, sub: shortDay(mostMilk.date) }
@@ -631,6 +634,7 @@ export function BabyCareStats({ babies, monkeys = babies, records: given }) {
         },
         {
             label: "Heaviest weight",
+            staffOnly: true,
             trophy: true,
             ...(heaviest
                 ? { value: `${heaviest.grams.toLocaleString("en-GB")} g`, who: heaviest.baby.name, sub: shortDay(heaviest.date) }
@@ -638,12 +642,13 @@ export function BabyCareStats({ babies, monkeys = babies, records: given }) {
         },
         {
             label: "Largest weekly gain",
+            staffOnly: true,
             trophy: true,
             ...(biggestGain
                 ? { value: `+${biggestGain.gain.toLocaleString("en-GB")} g`, who: biggestGain.baby.name, sub: shortDay(biggestGain.date) }
                 : { value: "–", sub: "needs two weighings" }),
         },
-    ];
+    ].filter((t) => staff || !t.staffOnly);
     const sexParts = [
         { key: "female", label: "Female", value: sex.female },
         { key: "male", label: "Male", value: sex.male },
@@ -683,32 +688,34 @@ export function BabyCareStats({ babies, monkeys = babies, records: given }) {
                 </div>
             )}
 
-            {/* What's typical at each age, first */}
-            <div className="Stats-grid">
-                <AgeCard
-                    title="Milk by age"
-                    words="Average ml a day at each week of age"
-                    none="No milk records yet for babies with a birth date."
-                    unit="ml"
-                    babies={babies}
-                    growth={(id) => milkByAge(records.feeds, monkeys, id)}
-                />
-                <AgeCard
-                    title="Weight by age"
-                    words="Average weight in grams at each week of age"
-                    none="No weights recorded yet for babies with a birth date."
-                    unit="g"
-                    babies={babies}
-                    growth={(id) => weightByAge(records.weights, monkeys, id)}
-                />
-            </div>
+            {/* What's typical at each age (staff only) */}
+            {staff && (
+                <div className="Stats-grid">
+                    <AgeCard
+                        title="Milk by age"
+                        words="Average ml a day at each week of age"
+                        none="No milk records yet for babies with a birth date."
+                        unit="ml"
+                        babies={babies}
+                        growth={(id) => milkByAge(records.feeds, monkeys, id)}
+                    />
+                    <AgeCard
+                        title="Weight by age"
+                        words="Average weight in grams at each week of age"
+                        none="No weights recorded yet for babies with a birth date."
+                        unit="g"
+                        babies={babies}
+                        growth={(id) => weightByAge(records.weights, monkeys, id)}
+                    />
+                </div>
+            )}
         </>
     );
 }
 
 // monkeys / enclosures / sections: the data (from ShowPage)
 //   babyRecords: Baby Care's milk and weights (see BabyCareStats)
-function StatisticsPage({ monkeys, enclosures, sections, babyRecords, inert = false }) {
+function StatisticsPage({ monkeys, enclosures, sections, babyRecords, staff = false, inert = false }) {
     // Whose stats: an enclosure's id, "" for the whole sanctuary, or
     // "bandits" (the wild troop, on their own); and which part of it
     const [enclosureId, setEnclosureId] = useState("");
@@ -811,7 +818,7 @@ function StatisticsPage({ monkeys, enclosures, sections, babyRecords, inert = fa
 
             {enclosure?.name === BABY_CARE ? (
                 // Baby Care: its own stats
-                <BabyCareStats key={enclosure.id} babies={seasonBabies(everyone, enclosures)} monkeys={everyone} records={babyRecords} />
+                <BabyCareStats key={enclosure.id} babies={seasonBabies(everyone, enclosures)} monkeys={everyone} records={babyRecords} staff={staff} />
             ) : stats.total === 0 ? (
                 <p className="Stats-none">No monkeys here at the moment.</p>
             ) : (

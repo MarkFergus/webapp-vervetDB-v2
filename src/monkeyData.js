@@ -858,8 +858,9 @@ export async function loadVasectomyByRecord(recordId) {
 }
 
 export async function deleteVetVisit(id) {
-    const { error } = await supabase.from("vet_visits").delete().eq("id", id);
+    const { data, error } = await supabase.from("vet_visits").delete().eq("id", id).select("id");
     if (error) throw saveProblem(error);
+    if (!data?.length && !(await isGone("vet_visits", id))) throw new Error("The database didn't allow this. Only admins, or whoever added it, can delete it.");
 }
 
 // Every vasectomy, newest first
@@ -890,8 +891,9 @@ export async function saveVasectomy(id, values) {
 }
 
 export async function deleteVasectomy(id) {
-    const { error } = await supabase.from("vasectomies").delete().eq("id", id);
+    const { data, error } = await supabase.from("vasectomies").delete().eq("id", id).select("id");
     if (error) throw saveProblem(error);
+    if (!data?.length && !(await isGone("vasectomies", id))) throw new Error("The database didn't allow this. Only admins, or whoever added it, can delete it.");
 }
 
 // ---- Arrival Info: a new arrival's arrival details (staff only) ----
@@ -1468,8 +1470,10 @@ export async function deleteIssue(issue) {
         throw saveProblem(error);
     }
     if (!data?.length) throw new Error("The database didn't allow this. Only admins can delete a job.");
-    if (issue.photoPaths.length) {
-        const { error: photoError } = await supabase.storage.from(ISSUE_BUCKET).remove(issue.photoPaths);
+    // (its After photos too)
+    const photos = [...(issue.photoPaths ?? []), ...(issue.donePhotoPaths ?? [])];
+    if (photos.length) {
+        const { error: photoError } = await supabase.storage.from(ISSUE_BUCKET).remove(photos);
         if (photoError) console.warn("Deleting the issue's photos failed:", photoError);
     }
 }

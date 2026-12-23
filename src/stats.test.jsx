@@ -249,9 +249,9 @@ describe("Baby Care", () => {
         expect([youngest.name, oldest.name]).toEqual(["Muse", "Pip"]);
     });
 
-    const open = async (records) => {
+    const open = async (records, staff = true) => {
         const user = userEvent.setup();
-        render(<StatisticsPage monkeys={[...MONKEYS, ...BABIES]} enclosures={PLACES} sections={["Top", "Care Units"]} babyRecords={records} />);
+        render(<StatisticsPage monkeys={[...MONKEYS, ...BABIES]} enclosures={PLACES} sections={["Top", "Care Units"]} babyRecords={records} staff={staff} />);
         const select = screen.getByRole("combobox", { name: "Show statistics for" });
         await user.selectOptions(select, "9");
         return { user, select };
@@ -299,6 +299,14 @@ describe("Baby Care", () => {
         expect(screen.getByText("No weights recorded yet for babies with a birth date.")).toBeInTheDocument();
     });
 
+    test("visitors: no milk or weights, nor asked for", async () => {
+        await open(undefined, false);
+        expect(screen.getAllByText(/./, { selector: ".is-babyCare dt" }).map((t) => t.textContent)).toEqual([
+            "Babies", "Youngest arrival", "Youngest baby", "Oldest baby",
+        ]);
+        expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Female and male"]);
+    });
+
     test("total milk: these babies' only, in ml until 5 figures, then litres", () => {
         const babies = [{ id: 1 }, { id: 2 }];
         const feeds = [{ monkeyId: 1, ml: 600 }, { monkeyId: 2, ml: 650 }, { monkeyId: 9, ml: 999 }];
@@ -326,6 +334,7 @@ describe("Baby Care", () => {
         const user = userEvent.setup();
         render(
             <BabyCareStats
+                staff
                 babies={BABIES}
                 monkeys={monkeys}
                 records={{ feeds: FEEDS.filter((f) => f.monkeyId === 21 || f.monkeyId === 22), weights: WEIGHTS }}

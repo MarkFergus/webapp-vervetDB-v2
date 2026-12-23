@@ -562,7 +562,8 @@ function MonkeyGroup({ title, monkeys, onOpen, empty, ...fold }) {
 
 // One enclosure or introcage
 // editing: { canEdit (editors, with the database live), canLog (any role:
-//   adding to the maintenance log, and changing their own entries; userId,
+//   adding to the maintenance log, and changing their own entries;
+//   canSeeMaintenance: any role, offline too; userId,
 //   isAdmin: whose they are, admins any),
 //   canEditDetails (admins: About, Features, Size, Established), canDelete (admins),
 //   onSaved(enclosure) }
@@ -646,7 +647,8 @@ function EnclosureRecord({ enclosure, enclosures, monkeys, onOpenMonkey, editing
         { key: isIntrocage ? "residents" : "monkeys", label: "Monkeys", icon: MonkeysNavIcon },
         { key: "map", label: "Map", icon: IconMap2 },
         { key: "photos", label: "Photos", icon: IconPhoto },
-        { key: "maintenance", label: "Maintenance", icon: IconTool },
+        // (staff only: visitors don't see the maintenance log)
+        ...(editing.canSeeMaintenance ? [{ key: "maintenance", label: "Maintenance", icon: IconTool }] : []),
     ];
 
     // The details, in order. A care unit's numbers come first: its monkeys,
@@ -858,15 +860,17 @@ function EnclosureRecord({ enclosure, enclosures, monkeys, onOpenMonkey, editing
                     )}
                 </section>
 
-                <Fold title="Maintenance" {...foldProps("maintenance")}>
-                    <MaintenanceLog
-                        enclosure={enclosure}
-                        enclosures={enclosures}
-                        live={editing.live}
-                        canAdd={editing.canLog}
-                        me={{ userId: editing.userId, isAdmin: editing.isAdmin }}
-                    />
-                </Fold>
+                {editing.canSeeMaintenance && (
+                    <Fold title="Maintenance" {...foldProps("maintenance")}>
+                        <MaintenanceLog
+                            enclosure={enclosure}
+                            enclosures={enclosures}
+                            live={editing.live}
+                            canAdd={editing.canLog}
+                            me={{ userId: editing.userId, isAdmin: editing.isAdmin }}
+                        />
+                    </Fold>
+                )}
             </article>
             {isEditing && (
                 <EnclosureForm

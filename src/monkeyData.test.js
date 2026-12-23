@@ -1,7 +1,7 @@
 // Checks the real data loader (setupTests.js replaces it everywhere else)
 import { supabase } from "./supabase";
 
-const { fetchAll, loadMonkeyData, saveWhereabouts, toAppMonkey, toDatabaseRow, BUILT_IN_DATA } = await vi.importActual("./monkeyData");
+const { deleteIssue, deleteVasectomy, deleteVetVisit, fetchAll, loadMonkeyData, saveWhereabouts, toAppMonkey, toDatabaseRow, BUILT_IN_DATA } = await vi.importActual("./monkeyData");
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -317,5 +317,37 @@ describe("fetchAll: lists past the database's 1,000 rows at a time", () => {
     test("a problem is passed on, not a part list", async () => {
         const problem = { code: "42703" };
         expect(await fetchAll(pretend(5, problem).makeQuery)).toEqual({ data: null, error: problem });
+    });
+});
+
+describe("deleting", () => {
+    // deleted: the rows the delete says it removed; there: whether it's still there
+    const answers = (deleted, there) =>
+        vi.spyOn(supabase, "from").mockReturnValue({
+            delete: () => ({ eq: () => ({ select: async () => ({ data: deleted, error: null }) }) }),
+            select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: there ? { id: 5 } : null, error: null }) }) }),
+        });
+
+    test.each([
+        ["vet visit", deleteVetVisit],
+        ["vasectomy", deleteVasectomy],
+    ])("a %s the database won't delete says so; one already gone is fine", async (_, remove) => {
+        answers([{ id: 5 }], false);
+        await expect(remove(5)).resolves.toBeUndefined();
+        answers([], true);
+        await expect(remove(5)).rejects.toThrow("The database didn't allow this. Only admins, or whoever added it, can delete it.");
+        answers([], false);
+        await expect(remove(5)).resolves.toBeUndefined();
+    });
+
+    test("a maintenance job: its After photos go too", async () => {
+        const remove = vi.fn(async () => ({ error: null }));
+        vi.spyOn(supabase.storage, "from").mockReturnValue({ remove });
+        answers([{ id: 5 }], false);
+        await deleteIssue({ id: 5, photoPaths: ["before.jpg"], donePhotoPaths: ["after.jpg"] });
+        expect(remove).toHaveBeenCalledWith(["before.jpg", "after.jpg"]);
+        remove.mockClear();
+        await deleteIssue({ id: 5, photoPaths: [], donePhotoPaths: [] });
+        expect(remove).not.toHaveBeenCalled();
     });
 });

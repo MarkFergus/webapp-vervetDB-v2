@@ -201,6 +201,7 @@ function ShowPage({
         // the maintenance log: any role, maintenance accounts too (their own
         // entries to change or delete; admins: anyone's)
         canLog: editable && canLogMaintenance && enclosuresLive,
+        canSeeMaintenance: Boolean(role),
         userId: user?.id ?? null,
         isAdmin,
         // enclosure details: admins only, for now
@@ -1086,7 +1087,7 @@ function ShowPage({
                 )
             ) : onStats ? (
                 <Suspense fallback={<p className="ShowPage-loading">Loading statistics…</p>}>
-                    <StatisticsPage monkeys={monkeys} enclosures={enclosures} sections={sections} inert={isAnyModalOpen} />
+                    <StatisticsPage monkeys={monkeys} enclosures={enclosures} sections={sections} staff={Boolean(role)} inert={isAnyModalOpen} />
                 </Suspense>
             ) : onRecords ? (
                 // (nothing while checking who's signed in, or leaving)
