@@ -28,6 +28,9 @@ const LABEL = "http://www.inkscape.org/namespaces/inkscape";
 // (the old gate boxes are kept in the map file, hidden)
 export const GATE_LAYERS = ["Intro cages (3D model)", "Enclosure gates"];
 export const AIRLOCK = " airlock";
+// The large water bowls (black dots; Dino & Daniel's troughs), each labelled
+// with its enclosure ("Goliath water bowl 1")
+export const BOWLS_LAYER = "Water bowls (3D model)";
 // Map label → the label of the place it's part of (tapped, it's that place;
 // picked out with it): the Surgery is part of the Sickbay care unit;
 // Groomingdales' small cage is its second area
@@ -246,9 +249,11 @@ function zoomBox(box, spread, smallest = 100, ASPECT = CARD_ASPECT) {
 // with the other icons.
 const byLabel = (name) => `[inkscape\\:label="${name}"]`;
 const FIRE_PITS = '[inkscape\\:label^="Fire pit"]';
+// (the layer, and Robert's mister's pointer, drawn beside it)
+const MISTERS = '[inkscape\\:label^="Mister"]';
 export const MAP_ICONS = [
     { id: "taps", label: "Water Taps", hide: byLabel("Water taps"), show: byLabel("Water taps") },
-    { id: "misters", label: "Misters", hide: byLabel("Misters"), show: byLabel("Misters") },
+    { id: "misters", label: "Misters", hide: MISTERS, show: MISTERS },
     {
         id: "fences",
         label: "Fence Switches",
@@ -284,6 +289,7 @@ function useMapParts(enclosure, introcage, introcages) {
                         // drawn again on top, so they show over the colour
                         gates: findPart(doc, "gates:"),
                         labels: findPart(doc, "label:Labels"),
+                        bowls: findPart(doc, `label:${BOWLS_LAYER}`),
                         // the icons, on top too (in the pop-up, when shown)
                         icons: findPart(doc, "label:Icons"),
                         gate: introcage ? findPart(doc, `gate:${introcage}`) : null,
@@ -316,7 +322,7 @@ function MapView({ parts, colour, viewBox, label, shownIcons = [], svgRef }) {
     const grey = `${id}-grey`;
     const faded = `${id}-faded`;
     const inside = `${id}-inside`;
-    const { map, outline, gates, labels, icons, gate, ownGates } = parts;
+    const { map, outline, gates, labels, bowls, icons, gate, ownGates } = parts;
     // The whole map: no small icons, no legend. Drawn on top: only the
     // chosen icons (from the rocks and fire pits layer, only the fire pits)
     const iconRules = [
@@ -365,6 +371,8 @@ function MapView({ parts, colour, viewBox, label, shownIcons = [], svgRef }) {
                 <Part key={i} part={part} filter={grey} />
             ))}
             <Part part={gate} className="SanctuaryMap-introcage" />
+            {/* (the large water bowls: the colour covers those under it) */}
+            <Part part={bowls} className="SanctuaryMap-bowls" />
             <Part part={labels} filter={grey} mask={inside} />
             {/* The chosen icons, on top of everything */}
             {shownIcons.length > 0 && <Part part={icons} className="SanctuaryMap-icons" />}

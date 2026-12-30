@@ -414,6 +414,27 @@ describe("Introcage Signs", () => {
         expect(downloads[0]).toMatch(/^introcage_signs_\d{4}-\d{2}-\d{2}\.pdf$/);
     });
 
+    test("Monkeys and Additional Info can be left off", async () => {
+        const user = userEvent.setup();
+        const monkeys = [...monkeysArr.filter((m) => m.name !== "Aroha"), inCage("Aroha", "H&B C1", "H&B")];
+        render(<ShowPage monkeys={monkeys} />);
+        await open(user);
+        await user.type(screen.getByRole("combobox", { name: "Introcage" }), "Holt & Barrington C1");
+        await user.click(screen.getByRole("button", { name: "Add to List" }));
+        const details = screen.getByRole("checkbox", { name: "Monkeys" });
+        const extra = screen.getByRole("checkbox", { name: "Additional Info" });
+        expect(details).toBeChecked();
+        expect(extra).toBeChecked();
+        await user.click(details);
+        await user.click(extra);
+        await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Create PDF" }));
+        await screen.findByRole("button", { name: "Save PDF" }, { timeout: 5000 });
+        expect(pdf.mock.lastCall[0].props.pages[0].signs[0]).toMatchObject({ title: "Holt & Barrington C1", monkeys: [], extra: "" });
+        // (ticking one again: the finished PDF no longer applies)
+        await user.click(details);
+        expect(screen.queryByRole("button", { name: "Save PDF" })).toBeNull();
+    });
+
     test("Clear All empties the list", async () => {
         const user = userEvent.setup();
         render(<ShowPage />);

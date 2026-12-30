@@ -3,7 +3,7 @@ import { IconAlertTriangle, IconPencil, IconPlus, IconSearch } from "@tabler/ico
 import useDialog from "./useDialog";
 import {
     addIntegrationReports,
-    loadIntegrationReportsFor,
+    loadIntegrationReportsSince,
     loadIntegrations,
     loadLatestReportDates,
     startIntegration,
@@ -13,6 +13,7 @@ import { summaryDate } from "./feeding";
 import { fullName } from "./places";
 import { dayText } from "./babyRecords";
 import { monthsBefore } from "./ShowOlder";
+import { useLeftMonkeys, withLeft } from "./leftMonkeys";
 import {
     INTEGRATION_KINDS,
     INTEGRATION_STATUSES,
@@ -121,11 +122,11 @@ function ReportsPage({ monkeys, canEnter }) {
 // How many of a monkey's reports show before Show More
 const REPORTS_AT_FIRST = 2;
 
-// View: each monkey being integrated with their past reports, newest first;
-// the monkey with the most recent report at the top (none yet: at the end)
-// View: the last VIEW_MONTHS' reports, every integration's (going on, or
-// ended in that time), by monkey; one going on with none yet shows too
-export const VIEW_MONTHS = 3;
+// View: the last VIEW_MONTHS' reports by monkey, newest first; the monkey with
+// the most recent report at the top. Every monkey with reports in that time
+// (those from before integrations were started in the app, and monkeys who've
+// left, too); one going on with none yet shows as well, at the end
+export const VIEW_MONTHS = 24;
 function ReportsView({ monkeys }) {
     const [since] = useState(() => monthsBefore(dayText(new Date()), VIEW_MONTHS));
     const { list } = useIntegrations(since);
@@ -134,11 +135,10 @@ function ReportsView({ monkeys }) {
     const [reports, setReports] = useState(null);
     // The monkeys showing all their reports
     const [open, setOpen] = useState({});
-    const ids = useMemo(() => (ready ? list.map((i) => i.monkeyId) : []), [ready, list]);
+    const everyone = withLeft(monkeys, useLeftMonkeys());
     useEffect(() => {
-        if (!ready) return;
         let cancelled = false;
-        loadIntegrationReportsFor(ids)
+        loadIntegrationReportsSince(since)
             .then((found) => !cancelled && setReports(found))
             .catch((error) => {
                 console.error("Loading the integration reports failed:", error);
@@ -147,24 +147,24 @@ function ReportsView({ monkeys }) {
         return () => {
             cancelled = true;
         };
-    }, [ready, ids]);
+    }, [since]);
 
     if (!ready) return <LoadProblem list={list} />;
     if (reports === null) return <p className="RecordsPage-none">Loading…</p>;
     if (reports === "failed") {
         return <p className="RecordsPage-none RecordsPage-problem">Couldn't load the reports. Please check your connection and try again.</p>;
     }
-    const byId = (id) => monkeys.find((m) => m.id === id);
-    // (each monkey's reports in the last VIEW_MONTHS, newest first)
-    const recent = (monkeyId) => (reports[monkeyId] ?? []).filter((r) => r.to >= since);
+    const byId = (id) => everyone.find((m) => m.id === id);
+    const recent = (monkeyId) => reports[monkeyId] ?? [];
     const latest = (r) => recent(r.monkey.id)[0]?.to ?? "";
-    // (one card per monkey: their integration going on, else the latest)
+    // (one card per monkey: their integration going on, else the latest, else
+    // none: only reports, from before integrations were started in the app)
     const newest = (a, b) => Number(isCurrent(b.status)) - Number(isCurrent(a.status)) || (b.startedOn ?? "").localeCompare(a.startedOn ?? "");
-    const rows = [...list]
-        .sort(newest)
-        .filter((i, n, all) => all.findIndex((x) => x.monkeyId === i.monkeyId) === n)
-        .map((i) => ({ integration: i, monkey: byId(i.monkeyId) }))
-        .filter((r) => r.monkey && (isCurrent(r.integration.status) || recent(r.monkey.id).length))
+    const integrations = [...list].sort(newest);
+    const going = integrations.filter((i) => isCurrent(i.status)).map((i) => i.monkeyId);
+    const rows = [...new Set([...going, ...Object.keys(reports).map(Number)])]
+        .map((id) => ({ integration: integrations.find((i) => i.monkeyId === id), monkey: byId(id) }))
+        .filter((r) => r.monkey)
         .sort((a, b) => latest(b).localeCompare(latest(a)) || a.monkey.name.localeCompare(b.monkey.name));
     if (!rows.length) return <p className="RecordsPage-none">No integration reports in the last {VIEW_MONTHS} months.</p>;
     return (
@@ -176,13 +176,13 @@ function ReportsView({ monkeys }) {
                     const all = Boolean(open[monkey.id]);
                     const shown = all ? own : own.slice(0, REPORTS_AT_FIRST);
                     return (
-                        <li key={integration.id} className="IntegrationPage-card">
+                        <li key={monkey.id} className="IntegrationPage-card">
                             <div className="IntegrationPage-who">
                                 <BabyPhoto monkey={monkey} />
                                 <div className="RecordsPage-baby">
                                     <span className="RecordsPage-name">{monkey.name}</span>
                                     <span className="RecordsPage-place">
-                                        {integrationPlaceText(monkey)} · {INTEGRATION_KINDS[integration.kind]}
+                                        {[integrationPlaceText(monkey), INTEGRATION_KINDS[integration?.kind]].filter(Boolean).join(" · ")}
                                     </span>
                                 </div>
                                 <span className="IntegrationPage-last">
@@ -717,7 +717,7 @@ function StatusDialog({ integration, monkey, onSave, onCancel }) {
 }
 
 // How far back the completed and cancelled ones go
-export const PAST_MONTHS = 6;
+export const PAST_MONTHS = 24;
 
 // Active, then On Hold, then Completed and Cancelled; in each, the latest
 // update (status change, else start) first
@@ -784,12 +784,16 @@ function CurrentPage({ monkeys, canEnter }) {
     const [done, setDone] = useState(null);
     // The integration having its Status Update (its id), or null
     const [updating, setUpdating] = useState(null);
+    // (an ended one stays when its monkey has since left)
+    const left = useLeftMonkeys();
     if (!Array.isArray(all)) return <LoadProblem list={all} />;
     const list = all.filter((i) => isCurrent(i.status));
-    const byId = (id) => monkeys.find((m) => m.id === id);
     const rows = [...all]
         .sort(byStatusThenLatest)
-        .map((i) => ({ integration: i, monkey: byId(i.monkeyId) }))
+        .map((i) => ({
+            integration: i,
+            monkey: (isCurrent(i.status) ? monkeys : withLeft(monkeys, left)).find((m) => m.id === i.monkeyId),
+        }))
         .filter((r) => r.monkey);
 
     async function start(monkey, values) {

@@ -8,6 +8,7 @@ import { currentBabySeason } from "./ages";
 import "./ModalPDF.css";
 import CloseButton from "./CloseButton";
 import IntrocageSignPicker from "./IntrocageSignPicker";
+import { SIGN_PARTS } from "./introcageSigns";
 
 // Largest troop is ~55, so anything over this is probably "All Troops"
 const LARGE_PDF_THRESHOLD = 60;
@@ -50,13 +51,16 @@ function ModalPDF({
     canNotes = false,
     // Introcage Signs ("introcageSign"): the introcages to choose from
     // (signChoices), the ids chosen, how many pages they make, and what to
-    // call to change the list
+    // call to change the list; signParts: what's on them ({ monkeys, extra }),
+    // onChangeSignParts(parts)
     signChoices = [],
     signList = [],
     signPageCount = 0,
     onAddSign,
     onRemoveSign,
     onClearSigns,
+    signParts = SIGN_PARTS,
+    onChangeSignParts,
 }) {
     const isAmPlates = report === "amPlates";
     const isProfileBook = report === "profileBook";
@@ -172,6 +176,23 @@ function ModalPDF({
                                                 onClear={onClearSigns}
                                                 disabled={isGeneratingPDF}
                                             />
+                                            {/* What's on the signs besides the name, section and QR code */}
+                                            <div className="ModalPDF-parts" role="group" aria-label="Include">
+                                                {[
+                                                    ["monkeys", "Monkeys"],
+                                                    ["extra", "Additional Info"],
+                                                ].map(([key, label]) => (
+                                                    <label key={key}>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={signParts[key]}
+                                                            disabled={isGeneratingPDF}
+                                                            onChange={(e) => onChangeSignParts?.({ ...signParts, [key]: e.target.checked })}
+                                                        />
+                                                        {label}
+                                                    </label>
+                                                ))}
+                                            </div>
                                             <p className="ModalPDF-subdetails">
                                                 {signList.length === 0 ? (
                                                     "Find an introcage, then Add to List. Signs print two to a page, to cut out."

@@ -54,7 +54,7 @@ import MonkeysNavIcon from "./MonkeysNavIcon";
 import { BABIES_BOOK, bookMonkeys, bookSections, bookTitle } from "./profileBook";
 import { amSummary, summaryDate, troopFeeding } from "./feeding";
 import { monitoredTroops, monitoringGroups } from "./monitoring";
-import { signChoices, signFor, signPages } from "./introcageSigns";
+import { SIGN_PARTS, signChoices, signFor, signPages } from "./introcageSigns";
 import { ageOf } from "./ages";
 import FilterPanel, { AGE_GROUPS, SEXES } from "./FilterPanel";
 import { QUICK_FILTERS, inQuickFilters, inSection, quickSections } from "./sections";
@@ -335,13 +335,15 @@ function ShowPage({
     // and the pages they make
     const pdfSignChoices = useMemo(() => signChoices(enclosures, sections, monkeys), [enclosures, sections, monkeys]);
     const [pdfSignList, setPdfSignList] = useState([]);
+    // (what's on them: the monkeys, the additional information)
+    const [pdfSignParts, setPdfSignParts] = useState(SIGN_PARTS);
     const pdfSignPages = useMemo(() => {
         const signs = pdfSignList
             .map((id) => enclosures.find((e) => e.id === id))
             .filter(Boolean)
-            .map((introcage) => signFor(introcage, monkeys, enclosures));
+            .map((introcage) => signFor(introcage, monkeys, enclosures, new Date(), pdfSignParts));
         return signPages(signs);
-    }, [pdfSignList, enclosures, monkeys]);
+    }, [pdfSignList, enclosures, monkeys, pdfSignParts]);
     // Changing the list: the finished PDF (if any) no longer applies
     function changeSignList(change) {
         setPdfSignList(change);
@@ -1036,6 +1038,11 @@ function ShowPage({
                     onAddSign={(id) => changeSignList((list) => (list.includes(id) ? list : [...list, id]))}
                     onRemoveSign={(id) => changeSignList((list) => list.filter((x) => x !== id))}
                     onClearSigns={() => changeSignList([])}
+                    pdfSignParts={pdfSignParts}
+                    onChangeSignParts={(parts) => {
+                        setPdfSignParts(parts);
+                        setPdfReady(null);
+                    }}
                     pdfReady={pdfReady}
                     onSavePDF={() => {
                         downloadBlob(pdfReady.blob, pdfReady.filename);

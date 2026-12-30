@@ -1684,16 +1684,17 @@ export async function loadLatestReportDates(monkeyIds) {
     return latest;
 }
 
-// Several monkeys' reports at once (Records → Integration → Reports, View):
-// { monkeyId: [reports, newest period first] }
-export async function loadIntegrationReportsFor(monkeyIds) {
-    if (!monkeyIds.length) return {};
-    const { data, error } = await supabase
-        .from("integration_reports")
-        .select(`monkey_id, ${REPORT_COLUMNS}`)
-        .in("monkey_id", monkeyIds)
-        .order("to_date", { ascending: false })
-        .order("id", { ascending: false });
+// Every monkey's reports ending on or after a day ("2024-12-30"; Records →
+// Integration → Reports, View): { monkeyId: [reports, newest period first] }
+export async function loadIntegrationReportsSince(since) {
+    const { data, error } = await fetchAll(() =>
+        supabase
+            .from("integration_reports")
+            .select(`monkey_id, ${REPORT_COLUMNS}`)
+            .gte("to_date", since)
+            .order("to_date", { ascending: false })
+            .order("id", { ascending: false })
+    );
     if (error) throw error;
     const byMonkey = {};
     for (const row of data) (byMonkey[row.monkey_id] ??= []).push(toAppReport(row));

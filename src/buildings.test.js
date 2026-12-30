@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import enclosuresArr from "./enclosuresArr";
 import { placeCard, placesByLabel } from "./mapPlaces";
 import { TYPE_NAMES, isBuilding } from "./enclosures";
+import { BOWLS_LAYER } from "./SanctuaryMap";
 import { maintenancePlaces } from "./maintenanceRecords";
 
 const SQL = readFileSync(`${process.cwd()}/supabase/buildings.sql`, "utf8");
@@ -30,9 +31,17 @@ test("each building has a shape on the map with its name, to tap", () => {
     for (const b of buildings) expect(labels.get(b.name)).toBe(b);
 });
 
-test("Mainfeed is written as one word on the map", () => {
-    expect(MAP).toContain(">Mainfeed</text>");
-    expect(MAP).not.toMatch(/>feed<\/text>/);
+test("Mainfeed is one word on the map, split over two lines with a hyphen", () => {
+    const text = MAP.match(/<text[^>]*id="text9752"[\s\S]*?<\/text>/)[0];
+    expect(text.replace(/<[^>]*>/g, "").replace(/\s/g, "")).toBe("Main-feed");
+});
+
+test("the large water bowls: a layer of dots, each labelled with a troop on the map", () => {
+    const layer = MAP.match(/<g[^>]*id="layer-waterbowls-3d"[^>]*>[\s\S]*?<\/g>/)[0];
+    expect(layer).toContain(`inkscape:label="${BOWLS_LAYER}"`);
+    const bowls = [...layer.replace(/&amp;/g, "&").matchAll(/inkscape:label="(.+?) water (?:bowl|trough) \d+"/g)].map((m) => m[1]);
+    expect(bowls).toHaveLength(38);
+    for (const name of new Set(bowls)) expect(SHAPE_LABELS.has(`${name} troop`), name).toBe(true);
 });
 
 test("Surgery is part of the Sickbay care unit on the map", () => {

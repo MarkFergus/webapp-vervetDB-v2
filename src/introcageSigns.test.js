@@ -97,6 +97,22 @@ describe("a sign", () => {
         expect(emptyText({ ...empty, info: "", extra: "" })).toBe(EMPTY_TEXT);
     });
 
+    test("without the monkeys, the additional information, or both (just the name, section and QR code)", () => {
+        const cage = { ...byName("H&B C1"), signInfo: "Used for foster-mum integrations.", features: "Usually closed." };
+        const monkeys = ["Aroha", "Hocus", "Pocus", "Zed"].map((n) => living(n, "H&B C1"));
+        const sign = (parts) => signFor(cage, monkeys, enclosuresArr, TODAY, parts);
+        const neither = sign({ monkeys: false, extra: false });
+        // (four monkeys, but none on it: a half sign)
+        expect(neither).toMatchObject({ title: "Holt & Barrington C1", monkeys: [], info: "", extra: "", full: false, scale: 1 });
+        expect(neither.section).toMatch(/Section$/);
+        expect(neither.link).toContain("#enclosure/");
+        // (and not "No monkeys in this introcage right now.")
+        expect(emptyText(neither)).toBe("");
+        expect(sign({ monkeys: false, extra: true })).toMatchObject({ monkeys: [], extra: "Used for foster-mum integrations." });
+        expect(sign({ monkeys: true, extra: false })).toMatchObject({ extra: "", full: true });
+        expect(sign({ monkeys: true, extra: false }).monkeys).toHaveLength(4);
+    });
+
     test("more than three monkeys: a whole page", () => {
         const names = ["Aroha", "Hocus", "Pocus", "Millie"];
         const monkeys = names.map((n) => living(n, "H&B C1"));

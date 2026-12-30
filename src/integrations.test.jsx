@@ -5,23 +5,26 @@ import userEvent from "@testing-library/user-event";
 import RecordsPage from "./RecordsPage";
 import {
     addIntegrationReports,
-    loadIntegrationReportsFor,
+    loadIntegrationReportsSince,
     loadIntegrations,
     loadLatestReportDates,
+    loadLeftMonkeys,
     startIntegration,
     updateIntegrationStatus,
 } from "./monkeyData";
 import { checkReports, integrationChoices, integrationPlace, integrationPlaceText, isStatusReport, ongoingRow, reportFrom, statusReport } from "./integrations";
 import { addDays, mondayOf } from "./babyRecords";
+import { forgetLeftMonkeys } from "./leftMonkeys";
 
 vi.mock("./monkeyData", async (importOriginal) => ({
     ...(await importOriginal()),
     loadIntegrations: vi.fn(),
     startIntegration: vi.fn(),
     loadLatestReportDates: vi.fn(),
-    loadIntegrationReportsFor: vi.fn(),
+    loadIntegrationReportsSince: vi.fn(),
     addIntegrationReports: vi.fn(),
     updateIntegrationStatus: vi.fn(),
+    loadLeftMonkeys: vi.fn(async () => []),
 }));
 
 const monkey = (id, name, extra) => ({ id, name, sex: "female", troop: null, introcage: null, introcageType: null, img: [], ...extra });
@@ -44,7 +47,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     loadIntegrations.mockResolvedValue([]);
     loadLatestReportDates.mockResolvedValue({});
-    loadIntegrationReportsFor.mockResolvedValue({});
+    loadIntegrationReportsSince.mockResolvedValue({});
     addIntegrationReports.mockResolvedValue(1);
 });
 
@@ -115,7 +118,7 @@ describe("Current Integrations", () => {
 
     test("none yet, or the database not ready", async () => {
         const { unmount } = render(<RecordsPage route="records/integration/current" monkeys={MONKEYS} enclosures={[]} canEnter />);
-        expect(await screen.findByText("No integrations going on, or ended in the last 6 months.")).toBeInTheDocument();
+        expect(await screen.findByText("No integrations going on, or ended in the last 24 months.")).toBeInTheDocument();
         unmount();
         loadIntegrations.mockRejectedValue({ code: "42P01" });
         open("records/integration/current");
@@ -255,7 +258,7 @@ describe("Current Integrations", () => {
         await user.type(screen.getByLabelText("Notes"), "Not getting on");
         await user.click(screen.getByRole("button", { name: "Confirm" }));
         const ask = screen.getByRole("dialog", { name: "Mark Poppy's integration as Cancelled?" });
-        expect(ask).toHaveTextContent(/will end on .*, and stays in Current Integrations as Cancelled for 6 months/);
+        expect(ask).toHaveTextContent(/will end on .*, and stays in Current Integrations as Cancelled for 24 months/);
         const confirm = within(ask).getByRole("button", { name: "Confirm" });
         expect(confirm).toHaveClass("is-confirm");
         await user.click(confirm);
@@ -378,12 +381,12 @@ describe("Reports", () => {
         expect(screen.getAllByLabelText(/^From, /)).toHaveLength(1);
     });
 
-    test("Current Integrations: those going on, and those ended in the last 6 months", async () => {
+    test("Current Integrations: those going on, and those ended in the last 24 months", async () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         vi.setSystemTime(new Date(2026, 10, 26, 9));
         open("records/integration/current");
         await waitFor(() => expect(loadIntegrations).toHaveBeenCalled());
-        expect(loadIntegrations).toHaveBeenCalledWith({ endedSince: "2026-05-26" });
+        expect(loadIntegrations).toHaveBeenCalledWith({ endedSince: "2024-11-26" });
         vi.useRealTimers();
     });
 
@@ -412,7 +415,7 @@ describe("Reports: View (past reports)", () => {
 
     test("Enter and View tabs; View: each monkey's reports newest first, the latest report's monkey at the top", async () => {
         loadIntegrations.mockResolvedValue([active(10, 1, "2026-10-01"), active(11, 2, "2026-10-15"), active(12, 4, "2026-11-01")]);
-        loadIntegrationReportsFor.mockResolvedValue({
+        loadIntegrationReportsSince.mockResolvedValue({
             1: [report(2, "2026-10-14", "2026-10-20", "Calmer now."), report(1, "2026-10-07", "2026-10-13", "Nervous at first.", "Jo")],
             2: [report(3, "2026-10-22", "2026-10-28", "Groomed by two adults.")],
         });
@@ -422,7 +425,6 @@ describe("Reports: View (past reports)", () => {
         const lists = await screen.findAllByRole("list", { name: /'s reports$/ });
         // Rudi (latest report 28th Oct), then Poppy (20th Oct); Vera (none) last
         expect(lists.map((l) => l.getAttribute("aria-label"))).toEqual(["Rudi's reports", "Poppy's reports"]);
-        expect(loadIntegrationReportsFor).toHaveBeenCalledWith([1, 2, 4]);
         const poppy = within(lists[1]).getAllByRole("listitem");
         expect(poppy[0]).toHaveTextContent("14th Oct – 20th Oct 2026 · Sam");
         expect(poppy[0]).toHaveTextContent("Calmer now.");
@@ -433,34 +435,48 @@ describe("Reports: View (past reports)", () => {
         expect(cards).toEqual(["Rudi", "Poppy", "Vera"]);
     });
 
-    test("the last 3 months' reports, every integration's (completed or cancelled too); older ones left out", async () => {
+    test("the last 24 months: every monkey with reports, whether their integration's going on, ended, or was never started here", async () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         vi.setSystemTime(new Date(2026, 11, 4, 9)); // 4 Dec 2026
+        forgetLeftMonkeys();
+        loadLeftMonkeys.mockResolvedValueOnce([monkey(50, "Gone Girl", { status: "deceased", archived: true })]);
         loadIntegrations.mockResolvedValue([
             active(10, 1, "2026-06-01"),
             { ...active(11, 2, "2026-08-01"), status: "completed", endedOn: "2026-11-20" },
+            // (ended, with no reports in that time: not shown)
             { ...active(12, 4, "2026-06-01"), status: "cancelled", endedOn: "2026-09-10" },
         ]);
-        loadIntegrationReportsFor.mockResolvedValue({
-            1: [report(2, "2026-11-01", "2026-11-07", "Calmer now."), report(1, "2026-07-01", "2026-07-07", "Nervous at first.")],
+        loadIntegrationReportsSince.mockResolvedValue({
+            1: [report(2, "2026-11-01", "2026-11-07", "Calmer now.")],
             2: [report(3, "2026-11-10", "2026-11-19", "Settled in the troop.")],
-            4: [report(4, "2026-08-01", "2026-08-31", "Too rough.")],
+            // (Trooper: only reports, from before integrations were in the app)
+            3: [report(5, "2025-02-01", "2025-02-07", "Groomed by everyone.")],
+            // (left since: kept)
+            50: [report(7, "2025-01-01", "2025-01-07", "Shy.")],
+            // (a monkey deleted since: left out)
+            99: [report(6, "2025-02-01", "2025-02-07", "Nobody now.")],
         });
         const { user } = open("records/integration/reports");
         await user.click(await screen.findByRole("tab", { name: "View" }));
-        const lists = await screen.findAllByRole("list", { name: /'s reports$/ });
-        // (Rudi: completed, his reports still here; Vera: only an old one, so not)
-        expect(lists.map((l) => l.getAttribute("aria-label"))).toEqual(["Rudi's reports", "Poppy's reports"]);
-        expect(loadIntegrations).toHaveBeenCalledWith({ endedSince: "2026-09-04" });
-        expect(screen.queryByText("Nervous at first.")).toBeNull();
+        await screen.findByText("Gone Girl");
+        const lists = screen.getAllByRole("list", { name: /'s reports$/ });
+        expect(lists.map((l) => l.getAttribute("aria-label"))).toEqual([
+            "Rudi's reports", "Poppy's reports", "Trooper's reports", "Gone Girl's reports",
+        ]);
+        expect(loadIntegrations).toHaveBeenCalledWith({ endedSince: "2024-12-04" });
+        expect(loadIntegrationReportsSince).toHaveBeenCalledWith("2024-12-04");
+        // (no type: no integration started here)
+        expect(screen.getByText("Trooper").parentElement.textContent).not.toContain("·");
+        expect(screen.queryByText("Nobody now.")).toBeNull();
         expect(screen.queryByText("Vera")).toBeNull();
-        expect(screen.getByText("The last 3 months’ reports for each monkey, newest first.")).toBeInTheDocument();
+        expect(screen.getByText("The last 24 months’ reports for each monkey, newest first.")).toBeInTheDocument();
         vi.useRealTimers();
+        forgetLeftMonkeys();
     });
 
     test("more than 2 reports: the latest 2, then Show More", async () => {
         loadIntegrations.mockResolvedValue([active(10, 1, "2026-10-01")]);
-        loadIntegrationReportsFor.mockResolvedValue({
+        loadIntegrationReportsSince.mockResolvedValue({
             1: [1, 2, 3, 4, 5].map((n) => report(n, `2026-10-0${n}`, `2026-10-0${n}`, `Day ${n}`)),
         });
         const { user } = open("records/integration/reports");
@@ -475,7 +491,7 @@ describe("Reports: View (past reports)", () => {
 
     test("staff who can't enter: View only, no tabs", async () => {
         loadIntegrations.mockResolvedValue([active(10, 1, "2026-10-01")]);
-        loadIntegrationReportsFor.mockResolvedValue({ 1: [report(1, "2026-10-07", "2026-10-13", "Settling in.")] });
+        loadIntegrationReportsSince.mockResolvedValue({ 1: [report(1, "2026-10-07", "2026-10-13", "Settling in.")] });
         open("records/integration/reports", { canEnter: false });
         expect(await screen.findByText("Settling in.")).toBeInTheDocument();
         expect(screen.queryByRole("tab")).toBeNull();
@@ -485,7 +501,7 @@ describe("Reports: View (past reports)", () => {
     test("the reports couldn't load: says so", async () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         loadIntegrations.mockResolvedValue([active(10, 1, "2026-10-01")]);
-        loadIntegrationReportsFor.mockRejectedValue(new Error("offline"));
+        loadIntegrationReportsSince.mockRejectedValue(new Error("offline"));
         open("records/integration/reports", { canEnter: false });
         expect(await screen.findByText(/Couldn't load the reports/)).toBeInTheDocument();
     });

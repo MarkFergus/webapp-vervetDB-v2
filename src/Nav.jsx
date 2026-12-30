@@ -53,6 +53,8 @@ function Nav({
     onAddSign,
     onRemoveSign,
     onClearSigns,
+    pdfSignParts,
+    onChangeSignParts,
     pdfReady,
     onSavePDF,
     isAccountOpen,
@@ -307,6 +309,8 @@ function Nav({
                         onAddSign={onAddSign}
                         onRemoveSign={onRemoveSign}
                         onClearSigns={onClearSigns}
+                        signParts={pdfSignParts}
+                        onChangeSignParts={onChangeSignParts}
                         ready={pdfReady}
                         onSave={onSavePDF}
                     />

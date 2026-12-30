@@ -5,9 +5,13 @@ import App from './App';
 import ErrorBoundary from './ErrorBoundary';
 import { listenForInstall } from './installApp';
 import { keepFieldVisible } from "./keepFieldVisible";
+import { openSharedLink } from "./monkeyLink";
 
 // Chrome / Edge / Brave / Android offer installing early: catch it from the start
 listenForInstall();
+
+// A shared monkey link (/m/aroha-h-b): their pop-up
+openSharedLink();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

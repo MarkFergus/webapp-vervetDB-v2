@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<title>Page not found · vervetDB</title>
+<!-- A monkey's link without a page of its own yet (added or moved since the
+     last deploy: scripts/monkeyPages.js): on to the app -->
+<script>
+    var link = location.pathname.match(/^\/m\/([a-z0-9-]+)\/?$/);
+    if (link) location.replace("/#monkey/" + link[1]);
+</script>
+</head>
+<body style="background:#121212;color:#fff;font-family:sans-serif;text-align:center;padding-top:20vh">
+<p>Page not found.</p>
+<p><a style="color:#3ea6ff" href="/">Go to vervetDB</a></p>
+</body>
+</html>

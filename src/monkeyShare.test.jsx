@@ -112,7 +112,7 @@ test("Share on a phone: the share menu gets the monkey's link", async () => {
     expect(share).toHaveBeenCalledWith({
         title: "Aroha · vervetDB",
         text: "Aroha (Holt & Barrington Troop) on vervetDB",
-        url: expect.stringMatching(/#monkey\/aroha-h-b$/),
+        url: expect.stringMatching(/\/m\/aroha-h-b$/),
     });
 });
 
@@ -124,7 +124,7 @@ test("Share on a computer copies the link", async () => {
     await openAroha(user);
     await user.click(within(popUp()).getByRole("button", { name: "Share" }));
 
-    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/#monkey\/aroha-h-b$/));
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/m\/aroha-h-b$/));
     expect(await within(popUp()).findByRole("button", { name: "Link copied!" })).toBeInTheDocument();
     expect(within(popUp()).getByText(/Paste it into a message/)).toBeInTheDocument();
 });

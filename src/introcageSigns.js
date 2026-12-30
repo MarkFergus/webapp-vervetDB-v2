@@ -10,12 +10,18 @@
 // instead (e.g. "Usually opened for Koko D group"), as on its page. Then,
 // under a thin line, its Additional Sign Information from its page (e.g.
 // "Used for foster-mum integrations").
+// Either part can be left off (SIGN_PARTS, ticked in Documents): without
+// both, a sign is just the introcage's name, section and QR code.
 // At the bottom right, a QR code: a phone camera opens the introcage's page
 // on vervetDB (by its id, so renaming it never breaks a printed sign).
 import { ageOf } from "./ages";
 import { bySection, introcagesOf, residents } from "./enclosures";
 import { fullName } from "./places";
 import { REPORT_FONT, textWidth } from "./pdfTextWidth";
+
+// What can be left off the signs: the monkeys (or an empty introcage's
+// features), and the Additional Sign Information
+export const SIGN_PARTS = { monkeys: true, extra: true };
 
 // More monkeys than this: a whole page
 export const HALF_SIGN_MOST = 3;
@@ -91,10 +97,11 @@ function details(monkey, today) {
 // One introcage's sign (enclosures: to find the one it's in): { id, title,
 // section ("Koko – Middle Section"), monkeys: [{ name, details,
 // bio }], info (an empty introcage's features, or ""), extra (its
-// Additional Sign Information, or ""), full (a whole page), scale (its text size, 1 = as in TEXT) }
-export function signFor(introcage, monkeys, enclosures = [], today = new Date()) {
+// Additional Sign Information, or ""), noMonkeys (they're left off: parts,
+// as SIGN_PARTS), full (a whole page), scale (its text size, 1 = as in TEXT) }
+export function signFor(introcage, monkeys, enclosures = [], today = new Date(), parts = SIGN_PARTS) {
     const parent = enclosures.find((e) => e.id === introcage.parentId);
-    const living = [...residents(introcage, monkeys)].sort((a, b) => {
+    const living = (parts.monkeys ? [...residents(introcage, monkeys)] : []).sort((a, b) => {
         const [older, younger] = [oldness(b, today), oldness(a, today)];
         return older === younger ? 0 : older > younger ? 1 : -1;
     });
@@ -105,8 +112,9 @@ export function signFor(introcage, monkeys, enclosures = [], today = new Date())
             .filter(Boolean)
             .join(" – "),
         monkeys: living.map((m) => ({ name: m.name, details: details(m, today), bio: (m.bio ?? "").trim() })),
-        info: living.length ? "" : [introcage.features, introcage.description].filter(Boolean).join("\n\n").trim(),
-        extra: (introcage.signInfo ?? "").trim(),
+        noMonkeys: !parts.monkeys,
+        info: living.length || !parts.monkeys ? "" : [introcage.features, introcage.description].filter(Boolean).join("\n\n").trim(),
+        extra: parts.extra ? (introcage.signInfo ?? "").trim() : "",
         link: signLink(introcage),
     };
     const half = living.length <= HALF_SIGN_MOST && fit(sign, HALF_SIGN, 1);
@@ -173,8 +181,8 @@ export const gaps = (scale) => ({ rule: 10 * scale, monkey: 14 * scale, bio: 3 *
 export const EMPTY_TEXT = "No monkeys in this introcage right now.";
 
 // What an empty introcage's sign says where the monkeys would be ("" when
-// there are monkeys, or its additional information says it all)
-export const emptyText = (sign) => (sign.monkeys.length ? "" : sign.info || (sign.extra ? "" : EMPTY_TEXT));
+// there are monkeys, they're left off, or its additional information says it all)
+export const emptyText = (sign) => (sign.monkeys.length || sign.noMonkeys ? "" : sign.info || (sign.extra ? "" : EMPTY_TEXT));
 
 // The pages, in the list's order: [{ full: true, signs: [sign] }, or
 // { full: false, signs: [sign, sign?] }] (half signs two to a page, a whole

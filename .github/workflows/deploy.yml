@@ -1,10 +1,13 @@
 # Runs the tests on every push. When master is pushed and the tests pass,
-# builds the site and publishes it to GitHub Pages.
+# builds the site and publishes it to GitHub Pages. Every night too, to
+# refresh the monkeys' link preview pages (scripts/monkeyPages.js).
 name: Test and deploy
 
 on:
     push:
     pull_request:
+    schedule:
+        - cron: "40 1 * * *" # 01:40 UTC (03:40 at the sanctuary)
     workflow_dispatch: # adds a "Run workflow" button on the Actions tab
 
 # Only one run per branch at a time, so deploys never overlap
@@ -43,6 +46,11 @@ jobs:
                   cache: npm
             - run: npm ci
             - run: npm run build
+            # Each monkey's page for shared links. If the database can't be
+            # reached: a push still goes live (links open, with no card till
+            # the next night); a nightly run stops, keeping the pages there are
+            - run: npm run monkey-pages
+              continue-on-error: ${{ github.event_name != 'schedule' }}
             - uses: actions/configure-pages@v6
             - uses: actions/upload-pages-artifact@v5
               with:

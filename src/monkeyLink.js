@@ -1,20 +1,33 @@
 import { slug } from "./photoUpload";
 import { homeName } from "./places";
 
-// Links to one monkey, e.g. https://vervetdb.com/#monkey/aroha-h-b.
+// Links to one monkey: the app's own address for it, e.g.
+// https://vervetdb.com/#monkey/aroha-h-b, and the one to share,
+// https://vervetdb.com/m/aroha-h-b, which has their name, troop and photo as
+// its preview card (scripts/monkeyPages.js) and goes on to the first.
 // Name + enclosure (its troop's, or the one its introcage is beside), as no
 // two monkeys share both, and a move between a troop and its introcages
 // keeps the same link.
 
 const PREFIX = "#monkey/";
 
+export const monkeySlug = (monkey) => `${slug(monkey.name)}-${slug(homeName(monkey))}`;
+
 export function monkeyHash(monkey) {
-    return `${PREFIX}${slug(monkey.name)}-${slug(homeName(monkey))}`;
+    return `${PREFIX}${monkeySlug(monkey)}`;
 }
 
 // The full web address to share
 export function monkeyUrl(monkey) {
-    return `${window.location.origin}${window.location.pathname}${monkeyHash(monkey)}`;
+    return `${window.location.origin}/m/${monkeySlug(monkey)}`;
+}
+
+// A shared link opened by the app itself (installed, or with no signal: the
+// service worker answers /m/… with the app): on to the monkey's own address.
+// Run before anything reads the address (index.jsx)
+export function openSharedLink() {
+    const link = /^\/m\/([a-z0-9-]+)(?:\.html)?\/?$/.exec(window.location.pathname);
+    if (link) window.history.replaceState(null, "", `/${PREFIX}${link[1]}`);
 }
 
 export function isMonkeyHash(hash) {
