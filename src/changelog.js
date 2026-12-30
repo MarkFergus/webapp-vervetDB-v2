@@ -21,6 +21,16 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.18.0",
+        date: "2026-12-30",
+        changes: [
+            "Added monkey previews to shared links: name, place and photo",
+            "Added Monkeys and Additional Info options to Introcage Signs",
+            "Improved the Interactive Map: large water bowls, Mainfeed roads and Robert's mister",
+            "Improved Integration: last 24 months of reports and integrations",
+        ],
+    },
+    {
         version: "2.17.1",
         date: "2026-12-23",
         changes: [
