@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { IconArchive, IconCheck, IconTableExport, IconFileText, IconHistory, IconMail, IconMinus, IconPlaneArrival, IconPresentation, IconUsers } from "@tabler/icons-react";
+import { IconArchive, IconCheck, IconTableExport, IconFileText, IconHistory, IconMail, IconMinus, IconPlaneArrival, IconPencil, IconPlus, IconPresentation, IconUsers } from "@tabler/icons-react";
 import { useAuth } from "./auth";
-import { loadStaff, saveStaffRole, saveStatus } from "./monkeyData";
+import { addStaff, loadStaff, saveStaffName, saveStaffRole, saveStatus } from "./monkeyData";
 import { Choice, Crumbs } from "./PagePicker";
 import { ArchiveList, useArchive } from "./MonkeyArchive";
 import MonkeyPage from "./MonkeyPage";
@@ -20,9 +20,11 @@ import "./AdminPage.css";
 // under Add New Monkey): a choice of parts, like the Records page.
 //   Staff Access (#admin/staff)     who can do what (each user type), and
 //                                   every staff account, with its user type
-//                                   to change. Nobody can be made an admin
-//                                   here (Mark does that). (The database
-//                                   checks both too: admin-dashboard.sql.)
+//                                   and full name to change, and Add Staff
+//                                   (emails an invitation). Nobody can be
+//                                   made an admin here (Mark does that).
+//                                   (The database checks these too:
+//                                   admin-dashboard.sql, staff-names.sql.)
 //   Staff Activity (#admin/activity) what each staff member has added,
 //                                   changed or deleted (StaffActivity.jsx;
 //                                   looking only, for now)
@@ -144,8 +146,129 @@ function NoAdminBubble({ onClose }) {
     );
 }
 
+// (as the database: staff-names.sql)
+const LONGEST_NAME = 80;
+
+// Add Staff: their name, email and user type → an invitation by email
+function AddStaffForm({ onAdded, onCancel }) {
+    const [form, setForm] = useState({ name: "", email: "", role: "" });
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState(null);
+    const nameRef = useRef(null);
+    useEffect(() => nameRef.current?.focus(), []);
+    const set = (key) => (event) => setForm((f) => ({ ...f, [key]: event.target.value }));
+    async function send(event) {
+        event.preventDefault();
+        if (busy) return;
+        setBusy(true);
+        setProblem(null);
+        const values = { name: form.name.trim(), email: form.email.trim(), role: form.role };
+        try {
+            await addStaff(values);
+            onAdded(values);
+        } catch (error) {
+            setProblem(error.message);
+            setBusy(false);
+        }
+    }
+    return (
+        <form className="Admin-add" onSubmit={send} aria-label="Add Staff">
+            <label>
+                <span>Full Name</span>
+                <input ref={nameRef} type="text" autoComplete="off" required pattern=".*\S.*" maxLength={LONGEST_NAME} value={form.name} onChange={set("name")} disabled={busy} />
+            </label>
+            <label>
+                <span>User Type</span>
+                <select required value={form.role} onChange={set("role")} disabled={busy}>
+                    <option value="" disabled>
+                        Choose…
+                    </option>
+                    {ROLES.filter((role) => role.id !== "admin").map((role) => (
+                        <option key={role.id} value={role.id}>
+                            {role.label}
+                        </option>
+                    ))}
+                </select>
+            </label>
+            <label className="is-wide">
+                <span>Email</span>
+                <input type="email" autoComplete="off" required maxLength={254} value={form.email} onChange={set("email")} disabled={busy} />
+            </label>
+            <p className="Admin-note is-wide">They&rsquo;ll get an email with a link to choose their password.</p>
+            {problem && (
+                <p className="Admin-error is-wide" role="alert">
+                    {problem}
+                </p>
+            )}
+            <div className="Admin-addButtons is-wide">
+                <button type="submit" className="Modal-edit is-confirm" disabled={busy}>
+                    {busy ? "Sending…" : "Send Invitation"}
+                </button>
+                <button type="button" className="Modal-edit is-cancel" onClick={onCancel} disabled={busy}>
+                    Cancel
+                </button>
+            </div>
+        </form>
+    );
+}
+
+// Someone's full name being changed, in its place in the list
+function NameForm({ person, onSaved, onCancel }) {
+    const [name, setName] = useState(person.name ?? "");
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState(null);
+    const ref = useRef(null);
+    useEffect(() => ref.current?.focus(), []);
+    async function save(event) {
+        event.preventDefault();
+        const clean = name.trim().replace(/\s+/g, " ");
+        if (busy || !clean) return;
+        if (clean === person.name) return onCancel();
+        setBusy(true);
+        setProblem(null);
+        try {
+            await saveStaffName(person.userId, clean);
+            onSaved(clean);
+        } catch (error) {
+            setProblem(error.message);
+            setBusy(false);
+        }
+    }
+    return (
+        <form className="Admin-rename" onSubmit={save}>
+            <input
+                ref={ref}
+                type="text"
+                autoComplete="off"
+                aria-label={`Full name for ${person.email}`}
+                placeholder="Full Name"
+                maxLength={LONGEST_NAME}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                onKeyDown={(event) => event.key === "Escape" && onCancel()}
+                disabled={busy}
+            />
+            <button type="submit" className="Modal-edit is-confirm" disabled={busy || !name.trim()}>
+                {busy ? "Saving…" : "Save"}
+            </button>
+            <button type="button" className="Modal-edit is-cancel" onClick={onCancel} disabled={busy}>
+                Cancel
+            </button>
+            {problem && (
+                <span className="Admin-error" role="alert">
+                    {problem}
+                </span>
+            )}
+        </form>
+    );
+}
+
 function StaffList() {
     const { user } = useAuth();
+    // Add Staff open; what was just done; whose name is being changed
+    const [adding, setAdding] = useState(false);
+    const [done, setDone] = useState(null);
+    const [naming, setNaming] = useState(null);
     // null: loading; "failed": couldn't load
     const [staff, setStaff] = useState(null);
     // userId → "saving" or an error message
@@ -184,13 +307,45 @@ function StaffList() {
 
     const closeNoAdmin = useCallback(() => setNoAdminFor(null), []);
 
+    // (the list again, with the new account in its place)
+    async function added({ name, email }) {
+        setAdding(false);
+        setDone(`Invitation sent to ${name} (${email}).`);
+        try {
+            setStaff(await loadStaff());
+        } catch (error) {
+            console.error("Loading the staff list again failed:", error);
+        }
+    }
+
     if (staff === null) return <p className="Admin-note">Loading staff…</p>;
     if (staff === "failed") {
         return <p className="Admin-note is-error">Couldn't load the staff list. Please check your connection and try again.</p>;
     }
     return (
         <>
-            <p className="Admin-count">{staff.length === 1 ? "1 account" : `${staff.length} accounts`}</p>
+            <div className="Admin-staffTop">
+                <p className="Admin-count">{staff.length === 1 ? "1 account" : `${staff.length} accounts`}</p>
+                {!adding && (
+                    <button
+                        type="button"
+                        className="Modal-edit is-action-outline"
+                        onClick={() => {
+                            setAdding(true);
+                            setDone(null);
+                        }}
+                    >
+                        <IconPlus size={18} aria-hidden="true" />
+                        Add Staff
+                    </button>
+                )}
+            </div>
+            {adding && <AddStaffForm onAdded={added} onCancel={() => setAdding(false)} />}
+            {done && (
+                <p className="Admin-note is-done" role="status">
+                    {done}
+                </p>
+            )}
             <ul className="Admin-staff">
                 {staff.map((person) => {
                     const isMe = person.userId === user?.id;
@@ -198,10 +353,32 @@ function StaffList() {
                     const name = person.name ?? person.email.split("@")[0];
                     return (
                         <li key={person.userId} className="Admin-person">
+                            {naming === person.userId ? (
+                                <NameForm
+                                    person={person}
+                                    onSaved={(saved) => {
+                                        setStaff((list) => list.map((p) => (p.userId === person.userId ? { ...p, name: saved } : p)));
+                                        setNaming(null);
+                                    }}
+                                    onCancel={() => setNaming(null)}
+                                />
+                            ) : (
+                            <>
                             <div className="Admin-who">
                                 <span className="Admin-name">
-                                    {name}
-                                    {isMe && <span className="Admin-you"> (you)</span>}
+                                    <span>
+                                        {name}
+                                        {isMe && <span className="Admin-you"> (you)</span>}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="Admin-nameEdit"
+                                        aria-label={`Edit Name, ${name}`}
+                                        title="Edit Name"
+                                        onClick={() => setNaming(person.userId)}
+                                    >
+                                        <IconPencil size={16} aria-hidden="true" />
+                                    </button>
                                 </span>
                                 <span className="Admin-email">{person.email}</span>
                                 {state && state !== "saving" && <span className="Admin-error" role="alert">{state}</span>}
@@ -229,6 +406,8 @@ function StaffList() {
                                 ))}
                             </select>
                             </span>
+                            </>
+                            )}
                         </li>
                     );
                 })}

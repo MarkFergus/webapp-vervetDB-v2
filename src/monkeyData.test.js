@@ -273,6 +273,20 @@ test("before movement-records.sql has run: the move is saved without them", asyn
     expect(sent[1]).toMatchObject({ in_sickbay: false });
 });
 
+test("a correction: the database puts the move right, no new move is sent", async () => {
+    const sent = fakeUpdates([]);
+    const rpc = vi.spyOn(supabase, "rpc").mockResolvedValue({ error: { code: "P0001", message: "Not found, nothing was changed." } });
+    const move = { at: "introcage", introcageId: 5, since: "2026-10-20", note: " with Poppy ", correct: true };
+    // (it says why, in the database's words)
+    await expect(saveWhereabouts(7, move)).rejects.toThrow("Not found, nothing was changed.");
+    expect(rpc).toHaveBeenCalledWith("correct_place", { target: 7, to_introcage: 5, moved: "2026-10-20", reason: "with Poppy", fed: null });
+    rpc.mockResolvedValue({ error: { code: "PGRST202" } });
+    await expect(saveWhereabouts(7, { ...move, at: "sickbay" })).rejects.toThrow("correct-place.sql");
+    expect(rpc).toHaveBeenLastCalledWith("correct_place", expect.objectContaining({ to_introcage: null }));
+    expect(sent).toEqual([]);
+    rpc.mockRestore();
+});
+
 test("species: read and saved once the database has it (species.sql)", () => {
     expect(toAppMonkey(row)).not.toHaveProperty("species");
     expect(toAppMonkey({ ...row, species: "samango" }).species).toBe("samango");

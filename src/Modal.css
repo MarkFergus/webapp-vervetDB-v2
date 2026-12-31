@@ -816,6 +816,22 @@
     border-radius: 8px;
 }
 
+/* Correction: its tick box beside the words */
+.Modal-sickbayForm label.Modal-correct {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+}
+
+.Modal-sickbayForm .Modal-correct input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    accent-color: var(--amber-text);
+}
+
 /* Return to Troop: the question it asks before going home */
 .Modal-confirmText {
     margin: 0;

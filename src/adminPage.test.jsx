@@ -174,6 +174,73 @@ describe("Staff", () => {
         expect(sam).toHaveValue("editor");
     });
 
+    // Add Staff's function on the server, answering { error } or a refusal
+    // (supabase.functions is made afresh each time it's used)
+    const fakeFunction = (answer = { data: {}, error: null }) => {
+        const invoke = vi.fn().mockResolvedValue(answer);
+        vi.spyOn(supabase, "functions", "get").mockReturnValue({ invoke });
+        return invoke;
+    };
+    async function fillIn(user) {
+        await user.click(await screen.findByRole("button", { name: "Add Staff" }));
+        await user.type(screen.getByRole("textbox", { name: "Full Name" }), "Jo Jones");
+        await user.type(screen.getByRole("textbox", { name: "Email" }), "jo@example.com");
+        await user.selectOptions(screen.getByRole("combobox", { name: "User Type" }), "maintenance");
+    }
+
+    test("Add Staff: name, email and user type, then the list again with who was invited", async () => {
+        const rpc = fakeSupabase();
+        const invoke = fakeFunction();
+        const user = userEvent.setup();
+        renderPage();
+        await fillIn(user);
+        const types = within(screen.getByRole("combobox", { name: "User Type" })).getAllByRole("option").map((o) => o.textContent);
+        expect(types).toEqual(["Choose…", "Editor", "Maintenance", "Limited"]); // (never Admin)
+        await user.click(screen.getByRole("button", { name: "Send Invitation" }));
+        expect(invoke).toHaveBeenCalledWith("add-staff", { body: { name: "Jo Jones", email: "jo@example.com", role: "maintenance" } });
+        expect(await screen.findByRole("status")).toHaveTextContent("Invitation sent to Jo Jones (jo@example.com).");
+        expect(screen.queryByRole("form", { name: "Add Staff" })).toBeNull();
+        expect(rpc.mock.calls.filter(([name]) => name === "staff_list")).toHaveLength(2);
+    });
+
+    test("Add Staff refused: the server's message, with what was typed kept; Cancel closes it", async () => {
+        fakeSupabase();
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const refused = (status, body) => ({ data: null, error: { message: "x", context: { status, json: async () => body } } });
+        const invoke = fakeFunction(refused(409, { error: "That email already has an account." }));
+        const user = userEvent.setup();
+        renderPage();
+        await fillIn(user);
+        await user.click(screen.getByRole("button", { name: "Send Invitation" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent("That email already has an account.");
+        expect(screen.getByRole("textbox", { name: "Full Name" })).toHaveValue("Jo Jones");
+        // (the function not deployed yet)
+        invoke.mockResolvedValue(refused(404, { code: "NOT_FOUND" }));
+        await user.click(screen.getByRole("button", { name: "Send Invitation" }));
+        await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("staff:deploy"));
+        await user.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(screen.queryByRole("form", { name: "Add Staff" })).toBeNull();
+        expect(screen.getByRole("button", { name: "Add Staff" })).toBeInTheDocument();
+    });
+
+    test("Edit Name: saved, and shown; Escape leaves it", async () => {
+        const rpc = fakeSupabase();
+        const user = userEvent.setup();
+        renderPage();
+        await user.click(await screen.findByRole("button", { name: "Edit Name, newbie" }));
+        const box = screen.getByRole("textbox", { name: "Full name for newbie@example.com" });
+        expect(box).toHaveValue("");
+        expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+        await user.type(box, " New  Person {Enter}");
+        expect(rpc).toHaveBeenCalledWith("set_staff_name", { target: "new-3", new_name: "New Person" });
+        expect(await screen.findByText("New Person")).toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Edit Name, Sam Smith" }));
+        await user.type(screen.getByRole("textbox"), "x{Escape}");
+        expect(screen.getByText("Sam Smith")).toBeInTheDocument();
+        expect(rpc.mock.calls.filter(([name]) => name === "set_staff_name")).toHaveLength(1);
+    });
+
     test("the list not loading says so", async () => {
         fakeSupabase();
         supabase.rpc.mockResolvedValue({ data: null, error: { message: "gone" } });

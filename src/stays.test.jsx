@@ -196,7 +196,8 @@ describe("the pop-up", () => {
     test("Return to Troop from a stay: no choices, just a check, then home", async () => {
         const saved = open(pip);
         await quickActions();
-        expect(screen.queryByRole("button", { name: "Move to Introcage" })).not.toBeInTheDocument();
+        // (another introcage: its own button)
+        expect(screen.getByRole("button", { name: "Move to Introcage" })).toBeInTheDocument();
         await userEvent.click(screen.getByRole("button", { name: "Return to Troop" }));
         expect(screen.queryByLabelText("Return To")).not.toBeInTheDocument();
         expect(screen.getByText("Return Pip to Gismo Troop?")).toBeInTheDocument();
@@ -231,6 +232,72 @@ describe("the pop-up", () => {
         open(pip);
         await quickActions();
         expect(screen.getByRole("button", { name: "Move to Sickbay" })).toBeInTheDocument();
+    });
+
+    test("introcage to introcage: a new move, not to where it is already", async () => {
+        const onWhereabouts = open(rocio);
+        await quickActions();
+        await userEvent.click(screen.getByRole("button", { name: "Move to Introcage" }));
+        const select = screen.getByLabelText("Introcage");
+        expect(within(select).queryByRole("option", { name: "Gismo A" })).not.toBeInTheDocument();
+        await userEvent.selectOptions(select, "Gismo D");
+        await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+        await waitFor(() => expect(onWhereabouts).toHaveBeenCalled());
+        expect(onWhereabouts.mock.calls[0][1]).toEqual({
+            at: "introcage", introcageId: byName("Gismo D").id, since: expect.not.stringMatching("2026-10-16"), note: "",
+        });
+    });
+
+    test("Correction: starts with that move's own date and reason, and says it's a correction", async () => {
+        const onWhereabouts = open({ ...pip, stay: stayIn("Gismo A", { note: "with Poppy" }) });
+        await quickActions();
+        await userEvent.click(screen.getByRole("button", { name: "Move to Introcage" }));
+        await userEvent.selectOptions(screen.getByLabelText("Introcage"), "Gismo C");
+        const tick = screen.getByLabelText("Correction (wrong place chosen)");
+        await userEvent.click(tick);
+        expect(screen.getByLabelText("Date Moved")).toHaveValue("2026-10-16");
+        expect(screen.getByLabelText("Reason (optional)")).toHaveValue("with Poppy");
+        // (unticked: a new move again)
+        await userEvent.click(tick);
+        expect(screen.getByLabelText("Reason (optional)")).toHaveValue("");
+        await userEvent.click(tick);
+        await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+        await waitFor(() =>
+            expect(onWhereabouts).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), {
+                at: "introcage", introcageId: byName("Gismo C").id, since: "2026-10-16", note: "with Poppy", correct: true,
+            })
+        );
+    });
+
+    test("Correction: should have been Sickbay", async () => {
+        const onWhereabouts = open(pip);
+        await quickActions();
+        await userEvent.click(screen.getByRole("button", { name: "Move to Sickbay" }));
+        await userEvent.click(screen.getByLabelText("Correction (wrong place chosen)"));
+        await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+        await waitFor(() => expect(onWhereabouts.mock.calls[0][1]).toEqual({ at: "sickbay", since: "2026-10-16", note: "", correct: true }));
+    });
+
+    test("Correction from Sickbay: only once an introcage is chosen, never for going home", async () => {
+        const onWhereabouts = open({ ...pip, stay: null, inSickbay: true, sickbaySince: "2026-10-12", sickbayNote: "thin" });
+        await quickActions();
+        await userEvent.click(screen.getByRole("button", { name: "Return to Troop" }));
+        expect(screen.queryByLabelText("Correction (wrong place chosen)")).not.toBeInTheDocument();
+        await userEvent.selectOptions(screen.getByLabelText("Return To"), "Gismo A");
+        await userEvent.click(screen.getByLabelText("Correction (wrong place chosen)"));
+        expect(screen.getByLabelText("Date Moved")).toHaveValue("2026-10-12");
+        // (home after all: an ordinary return, from today)
+        await userEvent.selectOptions(screen.getByLabelText("Return To"), "");
+        expect(screen.getByLabelText("Date Moved")).not.toHaveValue("2026-10-12");
+        await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+        await waitFor(() => expect(onWhereabouts.mock.calls[0][1]).toEqual({ at: "home", since: expect.any(String), note: "" }));
+    });
+
+    test("from home: no Correction, there's no move to put right", async () => {
+        open(ziggy);
+        await quickActions();
+        await userEvent.click(screen.getByRole("button", { name: "Move to Introcage" }));
+        expect(screen.queryByLabelText("Correction (wrong place chosen)")).not.toBeInTheDocument();
     });
 });
 

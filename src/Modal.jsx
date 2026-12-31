@@ -202,10 +202,10 @@ function Modal({
     async function changePlace(form) {
         setSickbayBusy(true);
         setSickbayProblem(null);
-        const { to, introcageId, since, note, fedBy } = form;
+        const { to, introcageId, since, note, fedBy, correct } = form;
         const details =
             to === "sickbay"
-                ? { at: "sickbay", since, note }
+                ? { at: "sickbay", since, note, ...(correct && { correct }) }
                 : introcageId
                   ? {
                         at: "introcage",
@@ -214,6 +214,7 @@ function Modal({
                         note: note ?? "",
                         // (a troop monkey: who feeds it while it's there)
                         ...(asksFedBy(form) && { fedBy }),
+                        ...(correct && { correct }),
                     }
                   : { at: "home", since, note };
         try {
@@ -268,8 +269,9 @@ function Modal({
     // it's away from home at all
     const stayingIn = monkey ? staying(monkey) : null;
     const away = Boolean(monkey?.inSickbay || stayingIn);
-    // Move to Introcage: when the database has stays and it's at home
-    const canStay = Boolean(onWhereabouts && monkey && !away && !wild && stayChoices.length);
+    // Move to Introcage: when the database has stays, from home or from
+    // another introcage (from Sickbay, Return asks where to)
+    const canStay = Boolean(onWhereabouts && monkey && !monkey.inSickbay && !wild && stayChoices.length);
     // Return: not for a Bandit in care (Release to Wild instead)
     const canReturn = Boolean(onWhereabouts && away && !bandit);
     // Return: from Sickbay, asks where to (home, or its own enclosure's
@@ -279,6 +281,17 @@ function Modal({
     const otherChoices = stayChoices.filter((c) => !c.own);
     const returnAsks = Boolean(monkey?.inSickbay) && ownChoices.length > 0;
     const returnHome = { to: "return", introcageId: "", fedBy: "sickbay", since: todayText(), note: "" };
+    // Correction: it's away and going to another place that isn't home, so
+    // the last move may just have been to the wrong place (saveWhereabouts)
+    const canCorrect = (form) => away && (form.to !== "return" || Boolean(form.introcageId));
+    // Ticked: that move's own date and reason, to keep or put right.
+    // Unticked: a new move, from today
+    const setCorrect = (form, correct) => ({
+        ...form,
+        correct,
+        since: (correct && (monkey.inSickbay ? monkey.sickbaySince : monkey.stay?.since)) || todayText(),
+        note: (correct && (monkey.inSickbay ? monkey.sickbayNote : monkey.stay?.note)) || "",
+    });
     // A troop monkey going into an introcage (not already fed in one): who
     // feeds it there, Sickbay to start with
     const asksFedBy = (form) =>
@@ -829,7 +842,11 @@ function Modal({
                                                                 <span>Return To</span>
                                                                 <select
                                                                     value={sickbayForm.introcageId}
-                                                                    onChange={(e) => setSickbayForm({ ...sickbayForm, introcageId: e.target.value })}
+                                                                    onChange={(e) => {
+                                                                        const next = { ...sickbayForm, introcageId: e.target.value };
+                                                                        // (home: a return, never a correction)
+                                                                        setSickbayForm(next.correct && !next.introcageId ? setCorrect(next, false) : next);
+                                                                    }}
                                                                 >
                                                                     <option value="">{homeText(monkey)} (Home)</option>
                                                                     {ownChoices.map((c) => (
@@ -844,6 +861,16 @@ function Modal({
                                                                 Return {monkey.name} to {homeText(monkey)}?
                                                             </p>
                                                         ))}
+                                                    {canCorrect(sickbayForm) && (
+                                                        <label className="Modal-correct">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={Boolean(sickbayForm.correct)}
+                                                                onChange={(e) => setSickbayForm(setCorrect(sickbayForm, e.target.checked))}
+                                                            />
+                                                            <span>Correction (wrong place chosen)</span>
+                                                        </label>
+                                                    )}
                                                     {/* Every move: its date and why (they go
                                                         into its Movement record; a stay or
                                                         Sickbay also shows them while it lasts) */}

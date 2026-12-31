@@ -522,7 +522,11 @@ export async function saveMonkeyPhotos(id, photos) {
 // counts it as fed by Sickbay while it's in Sickbay, or in the introcage
 // it's staying in. Returns the saved monkey (site shape).
 // The move's date and reason (since, note) go into its Movement record.
-export async function saveWhereabouts(id, { at, introcageId = null, since = null, note = "", fedBy }) {
+//   correct: the wrong place was chosen last time ("introcage" or "sickbay"
+//   only): puts right where it is and that move's own record, instead of
+//   adding a move (supabase/correct-place.sql)
+export async function saveWhereabouts(id, { at, introcageId = null, since = null, note = "", fedBy, correct = false }) {
+    if (correct) return correctPlace(id, { introcageId: at === "introcage" ? introcageId : null, since, note, fedBy });
     const row = {
         in_sickbay: at === "sickbay",
         sickbay_since: at === "sickbay" ? since || null : null,
@@ -542,6 +546,26 @@ export async function saveWhereabouts(id, { at, introcageId = null, since = null
         console.error("Saving where it is failed:", error);
         throw saveProblem(error);
     }
+    return toAppMonkey(data);
+}
+
+async function correctPlace(id, { introcageId, since, note, fedBy }) {
+    const { error } = await supabase.rpc("correct_place", {
+        target: id,
+        to_introcage: introcageId,
+        moved: since || null,
+        reason: note.trim() || null,
+        fed: fedBy ? (fedBy === "sickbay" ? "sickbay" : "local_team") : null,
+    });
+    if (error) {
+        console.error("Correcting a move failed:", error);
+        if (error.code === "PGRST202") throw new Error("Corrections aren't ready yet: supabase/correct-place.sql needs to be run.");
+        // (the database's own words: why it can't be corrected)
+        if (error.code === "P0001") throw new Error(error.message);
+        throw saveProblem(error);
+    }
+    const { data, error: loadError } = await supabase.from("monkeys").select(monkeyColumns).eq("id", id).single();
+    if (loadError) throw new Error("Corrected, but the page couldn't be updated. Please refresh it.");
     return toAppMonkey(data);
 }
 
@@ -2916,6 +2940,30 @@ export async function saveStaffRole(userId, role) {
         if (error.code === "42501") throw new Error("The database didn't allow this. Are you still signed in as an admin?");
         throw saveProblem(error);
     }
+}
+
+// Sets an account's full name (admins only: supabase/staff-names.sql)
+export async function saveStaffName(userId, name) {
+    const { error } = await supabase.rpc("set_staff_name", { target: userId, new_name: name });
+    if (error) {
+        console.error("Changing a name failed:", error);
+        if (error.code === "PGRST202") throw new Error("Changing names isn't ready yet: supabase/staff-names.sql needs to be run.");
+        if (error.code === "42501") throw new Error("The database didn't allow this. Are you still signed in as an admin?");
+        throw saveProblem(error);
+    }
+}
+
+// Makes an account ({ name, email, role }) and emails its invitation (admins
+// only: supabase/functions/add-staff). Throws a message to show.
+export async function addStaff(values) {
+    const { error } = await supabase.functions.invoke("add-staff", { body: values });
+    if (!error) return;
+    console.error("Adding staff failed:", error);
+    // (the function's own message, if it answered)
+    const answer = await error.context?.json?.().catch(() => null);
+    if (answer?.error) throw new Error(answer.error);
+    if (error.context?.status === 404) throw new Error("Add Staff isn't ready yet: npm run staff:deploy needs to be run.");
+    throw new Error("Couldn't reach the database. Please check your connection and try again.");
 }
 
 // Weekly Reports (supabase/weekly-reports.sql, admins only): your own
