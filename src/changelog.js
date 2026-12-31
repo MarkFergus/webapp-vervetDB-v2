@@ -21,6 +21,16 @@ export const CHANGE_TYPES = ["New", "Added", "Improved", "Fixed"];
 
 export const CHANGELOG = [
     {
+        version: "2.19.0",
+        date: "2026-12-31",
+        changes: [
+            "Added Add Staff to Staff Access",
+            "Added Edit Name to Staff Access",
+            "Added Move to Introcage from another introcage to Quick Actions",
+            "Added Correction for moves to Quick Actions",
+        ],
+    },
+    {
         version: "2.18.0",
         date: "2026-12-30",
         changes: [
